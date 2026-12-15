@@ -11,7 +11,7 @@ export function projectFromState(s: AppState = getState()): Omit<Project, 'type'
   return {
     title: s.title,
     elements: s.elements,
-    appState: { viewport: s.viewport, grid: s.grid, theme: s.theme, style: s.style },
+    appState: { viewport: s.viewport, grid: s.grid, paper: s.paper, theme: s.theme, style: s.style },
   };
 }
 
@@ -22,6 +22,7 @@ export function loadProjectIntoState(p: Project) {
     title: p.title,
     viewport: p.appState.viewport,
     grid: p.appState.grid,
+    paper: p.appState.paper ?? 'dots',
     theme: s.theme,
     style: p.appState.style,
     wheelZooms: s.wheelZooms,
@@ -66,7 +67,7 @@ export function restoreSession(): boolean {
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
-let lastSaved: { elements: unknown; title: string; viewport: unknown; grid: boolean; style: unknown } | null = null;
+let lastSaved: { elements: unknown; title: string; viewport: unknown; grid: boolean; paper: string; style: unknown } | null = null;
 let quotaWarned = false;
 
 export function saveNow() {
@@ -74,7 +75,7 @@ export function saveNow() {
   const s = getState();
   try {
     localStorage.setItem(KEY, serializeProject(projectFromState(s)));
-    lastSaved = { elements: s.elements, title: s.title, viewport: s.viewport, grid: s.grid, style: s.style };
+    lastSaved = { elements: s.elements, title: s.title, viewport: s.viewport, grid: s.grid, paper: s.paper, style: s.style };
   } catch (err) {
     if (!quotaWarned) {
       quotaWarned = true;
@@ -111,6 +112,7 @@ export function startAutosave(): () => void {
       lastSaved.title === s.title &&
       lastSaved.viewport === s.viewport &&
       lastSaved.grid === s.grid &&
+      lastSaved.paper === s.paper &&
       lastSaved.style === s.style
     )
       return;

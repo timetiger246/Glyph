@@ -13,6 +13,9 @@
 
   --bg: #fafaf9;
   --grid: rgba(40, 40, 52, 0.3);
+  --rule: rgba(60, 90, 140, 0.16);
+  --rule-strong: rgba(60, 90, 140, 0.24);
+  --margin-line: rgba(217, 54, 62, 0.45);
   --surface: rgba(255, 255, 255, 0.94);
   --surface-solid: #ffffff;
   --surface-2: #f4f4f2;
@@ -40,6 +43,9 @@
 :root[data-theme='dark'] {
   --bg: #131316;
   --grid: rgba(230, 230, 240, 0.16);
+  --rule: rgba(160, 190, 240, 0.1);
+  --rule-strong: rgba(160, 190, 240, 0.2);
+  --margin-line: rgba(255, 110, 110, 0.38);
   --surface: rgba(28, 28, 33, 0.94);
   --surface-solid: #1c1c21;
   --surface-2: #25252b;
@@ -154,6 +160,59 @@ kbd {
   inset: 0;
   pointer-events: none;
   background-image: radial-gradient(circle, var(--grid) 1.25px, transparent 1.6px);
+}
+.g-grid.lined,
+.g-grid.cornell {
+  background-image: linear-gradient(to bottom, var(--rule) 1px, transparent 1px);
+}
+.g-grid.graph {
+  background-image:
+    linear-gradient(to right, var(--rule-strong) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--rule-strong) 1px, transparent 1px),
+    linear-gradient(to right, var(--rule) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--rule) 1px, transparent 1px);
+}
+/* Cornell: a cue column left of x = 0 and a title band above y = 0. */
+.g-cornell-v,
+.g-cornell-h {
+  position: absolute;
+  pointer-events: none;
+  background: var(--margin-line);
+}
+.g-cornell-v { top: 0; bottom: 0; width: 1.5px; }
+.g-cornell-h { left: 0; right: 0; height: 1.5px; }
+.g-cornell-label {
+  position: absolute;
+  pointer-events: none;
+  font: 600 11px/1 var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--margin-line);
+  white-space: nowrap;
+}
+.g-paper-pick {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px 6px;
+}
+.g-paper-pick button {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px 2px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.g-paper-pick button:hover { background: var(--hover); }
+.g-paper-pick button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .g-world {
@@ -1501,3 +1560,10 @@ kbd {
 
 /* Highlighter ink multiplies on paper like a real marker, so text under it stays dark. */
 :root:not([data-theme='dark']) .g-hl { mix-blend-mode: multiply; }
+.g-menu-label {
+  padding: 6px 12px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.g-setting .g-paper-pick { padding: 0; min-width: 300px; }

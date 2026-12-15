@@ -3,7 +3,7 @@ import type { Theme } from '../core/colors';
 import { getState, selectedElements, setState, toast, useApp } from '../core/store';
 import { canvasToBlob, renderElementsToCanvas } from '../persistence/exportPng';
 import { downloadBlob, safeFileName } from '../persistence/files';
-import { MOD } from './Chrome';
+import { MOD, PaperPicker } from './Chrome';
 import { I } from './icons';
 import {
   ACTIONS, FIXED, assignCombo, bindingsFor, comboFromEvent, formatCombo, isCustomized, isReserved, removeCombo, resetAction,
@@ -330,8 +330,8 @@ export function SettingsDialog() {
             }}
           />
         </Setting>
-        <Setting title="Dot grid">
-          <Toggle label="Dot grid" checked={s.grid} onChange={(v) => setState({ grid: v })} />
+        <Setting title="Paper" hint="Saved with each board.">
+          <PaperPicker />
         </Setting>
 
         <h3>Canvas</h3>

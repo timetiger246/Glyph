@@ -124,7 +124,7 @@ function boardItems(): Item[] {
     SEP,
     { label: 'Fit everything', icon: <I.fit />, keys: keysFor('view.fit'), disabled: !s.elements.length, run: () => zoomToFit() },
     { label: 'Zoom to 100%', icon: <I.focus />, keys: keysFor('view.zoomReset'), run: resetZoom },
-    { label: s.grid ? 'Hide grid' : 'Show grid', icon: <I.grid />, keys: keysFor('view.grid'), run: () => setState({ grid: !s.grid }) },
+    { label: s.grid ? 'Hide paper' : 'Show paper', icon: <I.grid />, keys: keysFor('view.grid'), run: () => setState({ grid: !s.grid }) },
     SEP,
     { label: 'Export image…', icon: <I.image />, keys: keysFor('file.export'), run: () => setState({ dialog: 'export' }) },
   ];

@@ -10,7 +10,7 @@ import { simplify } from '../core/shapes';
 import {
   getState, pushHistory, setState, shallowArrayEq, snapshot, toast, updateElementsSilently, useApp,
 } from '../core/store';
-import type { GlyphElement, Point, Viewport } from '../core/types';
+import type { GlyphElement, Point, Viewport, Paper } from '../core/types';
 import { docFromText } from '../richtext/model';
 import { setPointerWorld } from './appClipboard';
 import { holdConversion, queueStroke } from './smartWrite';
@@ -101,19 +101,49 @@ function World({ size }: { size: { w: number; h: number } }) {
   );
 }
 
-function gridStyle(v: Viewport): React.CSSProperties {
-  let step = 24;
-  while (step * v.zoom < 14) step *= 2;
-  while (step * v.zoom > 56) step /= 2;
-  const s = step * v.zoom;
-  return { backgroundSize: `${s}px ${s}px`, backgroundPosition: `${v.x}px ${v.y}px` };
+/** On-screen spacing for a world step, doubled or halved so it stays comfortable at any zoom. */
+function paperStep(base: number, zoom: number, min: number, max: number) {
+  let step = base;
+  while (step * zoom < min) step *= 2;
+  while (step * zoom > max) step /= 2;
+  return step * zoom;
+}
+
+export function paperStyle(paper: Paper, v: Viewport): React.CSSProperties {
+  const pos = `${v.x}px ${v.y}px`;
+  if (paper === 'graph') {
+    const s = paperStep(20, v.zoom, 10, 40);
+    const big = s * 5;
+    return { backgroundSize: `${big}px ${big}px, ${big}px ${big}px, ${s}px ${s}px, ${s}px ${s}px`, backgroundPosition: `${pos}, ${pos}, ${pos}, ${pos}` };
+  }
+  if (paper === 'lined' || paper === 'cornell') {
+    // Ruled at roughly text line height so typed notes sit on the lines.
+    const s = paperStep(32, v.zoom, 12, 64);
+    return { backgroundSize: `100% ${s}px`, backgroundPosition: pos };
+  }
+  const s = paperStep(24, v.zoom, 14, 56);
+  return { backgroundSize: `${s}px ${s}px`, backgroundPosition: pos };
 }
 
 function Grid() {
   const v = useApp((s) => s.viewport);
   const grid = useApp((s) => s.grid);
+  const paper = useApp((s) => s.paper);
   if (!grid) return null;
-  return <div className="g-grid" style={gridStyle(v)} />;
+  return (
+    <>
+      <div className={`g-grid ${paper}`} style={paperStyle(paper, v)} data-paper={paper} />
+      {paper === 'cornell' && (
+        <>
+          <div className="g-cornell-v" style={{ left: v.x - 1 }} />
+          <div className="g-cornell-h" style={{ top: v.y - 1 }} />
+          <span className="g-cornell-label" style={{ left: v.x - 12, top: v.y + 10, transform: 'translateX(-100%)' }}>Cues</span>
+          <span className="g-cornell-label" style={{ left: v.x + 12, top: v.y + 10 }}>Notes</span>
+          <span className="g-cornell-label" style={{ left: v.x + 12, top: v.y - 22 }}>Title</span>
+        </>
+      )}
+    </>
+  );
 }
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,9 @@ import type { RichDoc } from '../richtext/model';
 /** p: pen pressure (0..1) for freehand strokes drawn with a stylus. */
 export type Point = { x: number; y: number; p?: number };
 
+/** Board background. "Blank" is `grid: false`, so old boards keep working. */
+export type Paper = 'dots' | 'lined' | 'graph' | 'cornell';
+
 export type Tool = 'select' | 'hand' | 'text' | 'rectangle' | 'ellipse' | 'arrow' | 'line' | 'draw' | 'highlighter' | 'eraser';
 
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';

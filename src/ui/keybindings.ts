@@ -60,7 +60,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'view.zoomReset', label: 'Zoom to 100%', group: 'View', defaults: ['Mod+0'], scope: 'canvas' },
   { id: 'view.fit', label: 'Fit everything', group: 'View', defaults: ['Shift+1'], scope: 'canvas' },
   { id: 'view.center', label: 'Back to centre', group: 'View', defaults: ['Shift+0'], scope: 'canvas' },
-  { id: 'view.grid', label: 'Show / hide grid', group: 'View', defaults: ["Mod+'"], scope: 'canvas' },
+  { id: 'view.grid', label: 'Show / hide paper', group: 'View', defaults: ["Mod+'"], scope: 'canvas' },
   { id: 'view.theme', label: 'Dark / light mode', group: 'View', defaults: ['Alt+Shift+D'], scope: 'both' },
   { id: 'view.shortcuts', label: 'Keyboard shortcuts', group: 'View', defaults: ['Shift+/'], scope: 'canvas' },
   { id: 'view.settings', label: 'Settings', group: 'View', defaults: [], scope: 'canvas' },

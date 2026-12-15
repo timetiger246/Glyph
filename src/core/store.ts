@@ -9,7 +9,7 @@ import { useSyncExternalStore, useRef } from 'react';
 import type { MarkState } from '../richtext/model';
 import type { Theme } from './colors';
 import { DEFAULT_STYLE } from './elements';
-import type { GlyphElement, Point, StyleDefaults, Tool, Viewport } from './types';
+import type { GlyphElement, Point, StyleDefaults, Tool, Viewport, Paper } from './types';
 
 export interface Toast {
   id: number;
@@ -35,6 +35,7 @@ export interface AppState {
   style: StyleDefaults;
   theme: Theme;
   grid: boolean;
+  paper: Paper;
   wheelZooms: boolean;
   /** The welcome hint is shown until the first click on the canvas, then never again. */
   hintDismissed: boolean;
@@ -76,6 +77,7 @@ export const initialState: AppState = {
   style: DEFAULT_STYLE,
   theme: 'light',
   grid: true,
+  paper: 'dots',
   wheelZooms: true,
   hintDismissed: false,
   smartWrite: false,

@@ -14,7 +14,7 @@
  */
 import type { Theme } from '../core/colors';
 import { DEFAULT_STYLE } from '../core/elements';
-import type { GlyphElement, Point, StyleDefaults, Viewport } from '../core/types';
+import type { GlyphElement, Point, StyleDefaults, Viewport, Paper } from '../core/types';
 import { cleanMarks, normalizeDoc, type Paragraph, type RichDoc, type Run } from '../richtext/model';
 
 export const FORMAT_TYPE = 'glyph';
@@ -23,6 +23,7 @@ export const FORMAT_VERSION = 1;
 export interface ProjectAppState {
   viewport: Viewport;
   grid: boolean;
+  paper?: Paper;
   theme: Theme;
   style: StyleDefaults;
 }
@@ -154,6 +155,7 @@ export function parseProject(json: string): Project {
     appState: {
       viewport: { x: num(vp.x), y: num(vp.y), zoom: Math.min(16, Math.max(0.05, num(vp.zoom, 1))) },
       grid: as.grid === undefined ? true : !!as.grid,
+      paper: oneOf(as.paper, ['dots', 'lined', 'graph', 'cornell'] as const, 'dots'),
       theme: oneOf(as.theme, ['light', 'dark'] as const, 'light'),
       style,
     },

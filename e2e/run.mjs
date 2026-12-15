@@ -582,7 +582,7 @@ await test('right-click shows Glypha’s own menu for the board, a selection and
   await page.mouse.click(700, 500, { button: 'right' });
   await page.waitForSelector('.g-cmenu');
   const board = await menuItems();
-  for (const l of ['Paste', 'Select all', 'Fit everything', 'Hide grid', 'Export image…']) assert(board.includes(l), `board menu has ${l}`);
+  for (const l of ['Paste', 'Select all', 'Fit everything', 'Hide paper', 'Export image…']) assert(board.includes(l), `board menu has ${l}`);
   await page.keyboard.press('Escape');
   eq(await page.$('.g-cmenu'), null, 'Escape closes');
   // An object: right-click selects it and offers object actions.
@@ -828,6 +828,31 @@ await test('highlighter: wide see-through marker that sits behind text and never
   await page.mouse.move(620, 330, { steps: 6 });
   await page.mouse.up();
   eq((await elements()).map((e) => e.type), ['text'], 'erased');
+});
+
+await test('paper backgrounds: pick from the menu, saved with the board', async () => {
+  await page.click('.g-menu-btn');
+  for (const [name, paper] of [['Lined', 'lined'], ['Graph', 'graph'], ['Cornell', 'cornell']]) {
+    await page.click(`.g-menu [aria-label="${name} paper"]`);
+    eq(await page.getAttribute('.g-grid', 'data-paper'), paper, `${name} paper shown`);
+  }
+  eq(await page.locator('.g-cornell-v').count(), 1, 'Cornell cue column');
+  await page.mouse.click(700, 300);
+  await page.keyboard.type('Krebs cycle');
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: join(out, 'paper-cornell.png') });
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  eq((await state()).paper, 'cornell', 'paper saved');
+  await page.click('.g-menu-btn');
+  await page.click('.g-menu [aria-label="Graph paper"]');
+  await page.screenshot({ path: join(out, 'paper-graph.png') });
+  await page.click('.g-menu [aria-label="Blank paper"]');
+  eq(await page.locator('.g-grid').count(), 0, 'blank paper');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press(`${MOD}+'`);
+  eq(await page.getAttribute('.g-grid', 'data-paper'), 'graph', 'shortcut brings the last paper back');
 });
 
 await test('eraser removes what it touches', async () => {

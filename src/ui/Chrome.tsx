@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { resetView, resetZoom, setTool, unlockAll, zoomBy, zoomToFit } from '../core/actions';
 import { canRedo, canUndo, getState, redo, resetState, setState, undo, useApp, clearHistory, snapshot, pushHistory } from '../core/store';
-import type { Tool } from '../core/types';
+import type { Tool, Paper } from '../core/types';
 import { exportProjectFile, openProjectPicker } from '../persistence/files';
 import { I } from './icons';
 import { LogoMark } from './Logo';
@@ -104,8 +104,44 @@ function TitleInput() {
   );
 }
 
-function MainMenu({ onClose }: { onClose: () => void }) {
+const PAPERS: { v: Paper | 'blank'; label: string; icon: React.ReactNode }[] = [
+  { v: 'blank', label: 'Blank', icon: <path d="M0 0" /> },
+  { v: 'dots', label: 'Dots', icon: <g fill="currentColor" stroke="none">{[5, 10, 15].flatMap((x) => [5, 10, 15].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r={1.1} />))}</g> },
+  { v: 'lined', label: 'Lined', icon: <path d="M2 6h16M2 10h16M2 14h16" /> },
+  { v: 'graph', label: 'Graph', icon: <path d="M2 6h16M2 10h16M2 14h16M6 2v16M10 2v16M14 2v16" /> },
+  { v: 'cornell', label: 'Cornell', icon: <path d="M2 6h16M7 6v12M7 10h11M7 14h11" /> },
+];
+
+/** Picks the board's paper. Blank simply hides the paper, so the grid shortcut keeps working. */
+export function PaperPicker({ onPick }: { onPick?: () => void }) {
   const grid = useApp((s) => s.grid);
+  const paper = useApp((s) => s.paper);
+  const cur = grid ? paper : 'blank';
+  return (
+    <div className="g-paper-pick" role="radiogroup" aria-label="Paper">
+      {PAPERS.map((p) => (
+        <button
+          key={p.v}
+          className={cur === p.v ? 'on' : ''}
+          role="radio"
+          aria-checked={cur === p.v}
+          aria-label={`${p.label} paper`}
+          onClick={() => {
+            setState(p.v === 'blank' ? { grid: false } : { grid: true, paper: p.v });
+            onPick?.();
+          }}
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round">
+            {p.icon}
+          </svg>
+          {p.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MainMenu({ onClose }: { onClose: () => void }) {
   const anyLocked = useApp((s) => s.elements.some((e) => e.locked));
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -148,7 +184,8 @@ function MainMenu({ onClose }: { onClose: () => void }) {
       {item(<I.download />, 'Save project file', exportProjectFile, `${MOD}+S`)}
       {item(<I.image />, 'Export image…', () => setState({ dialog: 'export' }), `${MOD}+⇧+E`)}
       <div className="g-menu-sep" />
-      {item(<I.grid />, grid ? 'Hide grid' : 'Show grid', () => setState({ grid: !grid }), keysFor('view.grid'))}
+      <div className="g-menu-label">Paper</div>
+      <PaperPicker />
       {anyLocked && item(<I.lock open />, 'Unlock everything', unlockAll)}
       <div className="g-menu-sep" />
       {item(<I.settings />, 'Settings', () => setState({ dialog: 'settings' }), keysFor('view.settings'))}
