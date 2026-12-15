@@ -11,7 +11,7 @@ describe('project serialization', () => {
     const json = serializeProject({
       title: 'Chem notes',
       elements: [el],
-      appState: { viewport: { x: 1, y: 2, zoom: 1.5 }, grid: false, theme: 'dark', style: DEFAULT_STYLE },
+      appState: { viewport: { x: 1, y: 2, zoom: 1.5 }, grid: false, paper: 'graph', theme: 'dark', style: DEFAULT_STYLE },
     });
     const p = parseProject(json);
     expect(p.elements[0]).toEqual(el);
