@@ -191,6 +191,13 @@ await test('pasted text uses the handwriting font and long text wraps to a reada
   await page.screenshot({ path: join(out, 'paste-handwriting.png') });
 });
 
+await test('pasting ChatGPT copy-button output (Markdown + LaTeX) renders the math', async () => {
+  await setClipboard(null, 'Convert units:\n\\[\n1\\ nm = 10^{-9}\\ m\n\\]\nand **remember** \\(E = mc^2\\).');
+  await page.keyboard.press(`${MOD}+V`);
+  eq(show((await elements())[0].doc), ['Convert units:', '1 nm = 10[−9:sup] m', 'and [remember:b] E = mc[2:sup].'], 'converted');
+  await page.screenshot({ path: join(out, 'paste-chatgpt-latex.png') });
+});
+
 await test('pasting Unicode scientific notation as plain text is preserved exactly', async () => {
   const samples = 'H₂SO₄\nCa(OH)₂\n10⁻³\nx² + y² = z²\nSO₄²⁻\n2H₂ + O₂ → 2H₂O\nλ = h/p\nE = hc/λ';
   await setClipboard(null, samples);

@@ -102,3 +102,35 @@ describe('clipboard: HTML', () => {
     expect(show(parseClipboard({ html: external, text: '' })!)).toEqual(show(src));
   });
 });
+
+describe('clipboard: Markdown + LaTeX from AI chat copy buttons', () => {
+  it('converts display math like ChatGPT\'s \\[ ... \\]', () => {
+    const doc = parseClipboard({ text: 'Recall:\n\\[\n1\\ nm = 10^{-9}\\ m\n\\]\nSo it is small.' })!;
+    expect(show(doc)).toEqual(['Recall:', '1 nm = 10[−9:sup] m', 'So it is small.']);
+  });
+
+  it('converts inline math, fractions, Greek and chemistry', () => {
+    const doc = parseClipboard({ text: 'Energy \\(E = \\frac{hc}{\\lambda}\\) and $x_1^2$ and \\(\\ce{SO4^2-}\\).' })!;
+    expect(show(doc)).toEqual(['Energy E = hc/λ and x[1:sub][2:sup] and SO[4:sub][2−:sup].']);
+  });
+
+  it('leaves money amounts alone', () => {
+    const doc = parseClipboard({ text: 'It costs $5 and $10 today.' })!;
+    expect(show(doc)).toEqual(['It costs $5 and $10 today.']);
+  });
+
+  it('converts Markdown bold, headings and bullets', () => {
+    const doc = parseClipboard({ text: '### Units\n- **nanometre**: $10^{-9}$ m\n- *micrometre*' }, { baseSize: 20 })!;
+    expect(show(doc)).toEqual(['[Units:b,size=23]', '• [nanometre:b]: 10[−9:sup] m', '• [micrometre:i]']);
+  });
+
+  it('prefers the LaTeX source over HTML that only has raw delimiters', () => {
+    const doc = parseClipboard({ html: '<p>\\[ x^{2} \\]</p>', text: '\\[ x^{2} \\]' })!;
+    expect(show(doc)).toEqual(['x[2:sup]']);
+  });
+
+  it('can be turned off for "paste as plain text"', () => {
+    const doc = parseClipboard({ text: '\\[ x^{2} \\]' }, { markup: false })!;
+    expect(show(doc)).toEqual(['\\[ x^{2} \\]']);
+  });
+});

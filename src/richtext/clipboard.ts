@@ -13,6 +13,7 @@
  */
 import { isMeaningfulColor, parseCssColor, toHex } from '../core/colors';
 import { applyPatch, cleanMarks, docFromText, normalizeDoc, type Align, type Marks, type Paragraph, type RichDoc, type Run } from './model';
+import { hasLatex, looksLikeMarkdown, markdownToDoc } from './markdown';
 import { latexToDoc } from './science';
 
 export interface ClipboardInput {
@@ -23,6 +24,8 @@ export interface ClipboardInput {
 export interface ParseOptions {
   /** Base font size, used to size headings relative to body text. */
   baseSize?: number;
+  /** Convert Markdown/LaTeX in plain text (AI chat copy buttons). Default true; false for "paste as plain text". */
+  markup?: boolean;
 }
 
 const GLYPH_RICH_ATTR = 'data-glyph-rich';
@@ -522,7 +525,7 @@ export function extractGlyphRich(html: string): RichDoc | null {
 }
 
 export function parseHtml(html: string, options: ParseOptions = {}): RichDoc {
-  const opts: Required<ParseOptions> = { baseSize: options.baseSize ?? 20 };
+  const opts: Required<ParseOptions> = { baseSize: options.baseSize ?? 20, markup: options.markup !== false };
   const own = extractGlyphRich(html);
   if (own) return own;
   const dom = new DOMParser().parseFromString(html, 'text/html');
@@ -550,6 +553,10 @@ export function docHasFormatting(doc: RichDoc): boolean {
 export function parseClipboard(input: ClipboardInput, options: ParseOptions = {}): RichDoc | null {
   const html = input.html?.trim() ? input.html : null;
   const text = input.text ?? '';
+  const markup = options.markup !== false;
+  // AI chat copy buttons put Markdown with LaTeX (\[ ... \], $x^2$) on the clipboard;
+  // that source is more faithful than any accompanying HTML, so convert it.
+  if (markup && text.trim() && hasLatex(text) && !(html && extractGlyphRich(html))) return markdownToDoc(text, options);
   if (html) {
     const own = extractGlyphRich(html);
     if (own) return own;
@@ -557,7 +564,7 @@ export function parseClipboard(input: ClipboardInput, options: ParseOptions = {}
     const hasText = doc.paragraphs.some((p) => p.runs.some((r) => r.text.trim()));
     if (hasText && (docHasFormatting(doc) || !text.trim())) return doc;
   }
-  if (text.trim()) return parsePlainText(text);
+  if (text.trim()) return markup && looksLikeMarkdown(text) ? markdownToDoc(text, options) : parsePlainText(text);
   return null;
 }
 

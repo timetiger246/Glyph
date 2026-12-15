@@ -404,7 +404,7 @@ export function useTextEditor(ref: React.RefObject<HTMLDivElement | null>, el: T
       if (!cd) return;
       const asPlain = plainPaste.current;
       plainPaste.current = false;
-      const frag = parseClipboard({ html: asPlain ? null : cd.getData('text/html'), text: cd.getData('text/plain') }, { baseSize: elRef.current.fontSize });
+      const frag = parseClipboard({ html: asPlain ? null : cd.getData('text/html'), text: cd.getData('text/plain') }, { baseSize: elRef.current.fontSize, markup: !asPlain });
       if (!frag) return;
       const range = currentRange();
       // Unformatted text takes on the formatting at the caret, like a word processor.
