@@ -4,7 +4,7 @@ import {
   clampZoom, clearSelection, createTextAt, markMoving, select, setViewport, startEditing, stopViewportAnimation, zoomAt,
   endEditing,
 } from '../core/actions';
-import { createFreedraw, createLinear, createShape, isLinear, withWorldPoints, worldPoints } from '../core/elements';
+import { createFreedraw, createLinear, createShape, isLinear, withWorldPoints, worldPoints, freshGroups, withGroups } from '../core/elements';
 import { boxContains, boxesIntersect, commonBounds, elementBounds, hitTest, screenToWorld, snapAngle, center, type Box } from '../core/geometry';
 import { simplify } from '../core/shapes';
 import {
@@ -245,11 +245,14 @@ export function Canvas() {
           const inSelection = selBounds && p.x >= selBounds.x && p.y >= selBounds.y && p.x <= selBounds.x + selBounds.width && p.y <= selBounds.y + selBounds.height;
           if (hit || inSelection) {
             let ids = s.selectedIds;
+            const els = getState().elements;
             if (hit && e.shiftKey) {
-              ids = ids.includes(hit.id) ? ids.filter((id) => id !== hit.id) : [...ids, hit.id];
+              const group = withGroups([hit.id], els);
+              ids = ids.includes(hit.id) ? ids.filter((id) => !group.includes(id)) : [...new Set([...ids, ...group])];
               select(ids);
             } else if (hit && !ids.includes(hit.id) && !inSelection) {
-              ids = [hit.id];
+              // Clicking any part of a group picks up the whole group.
+              ids = withGroups([hit.id], els);
               select(ids);
             }
             setState({ caret: null });
@@ -257,7 +260,7 @@ export function Canvas() {
             let originals = getState().elements.filter((el) => ids.includes(el.id));
             if (e.altKey && originals.length) {
               // Alt-drag duplicates.
-              const copies = originals.map((el) => ({ ...structuredClone(el), id: crypto.randomUUID().slice(0, 12) }));
+              const copies = freshGroups(originals.map((el) => ({ ...structuredClone(el), id: crypto.randomUUID().slice(0, 12) })));
               setState({ elements: [...getState().elements, ...copies], selectedIds: copies.map((c) => c.id) });
               originals = copies;
             }
@@ -363,7 +366,7 @@ export function Canvas() {
         case 'marquee': {
           const o = drag.origin;
           const box = { x: Math.min(o.x, p.x), y: Math.min(o.y, p.y), width: Math.abs(p.x - o.x), height: Math.abs(p.y - o.y) };
-          const inside = s.elements.filter((el) => !el.locked && boxContains(box, elementBounds(el))).map((el) => el.id);
+          const inside = withGroups(s.elements.filter((el) => !el.locked && boxContains(box, elementBounds(el))).map((el) => el.id), s.elements);
           const ids = drag.additive ? [...new Set([...drag.base, ...inside])] : inside;
           setState({ marquee: box, selectedIds: shallowArrayEq(ids, s.selectedIds) ? s.selectedIds : ids });
           return;

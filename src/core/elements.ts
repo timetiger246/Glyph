@@ -117,7 +117,26 @@ export function worldPoints(el: LinearElement | FreedrawElement): Point[] {
 }
 
 export function duplicateElements(els: GlyphElement[], dx: number, dy: number): GlyphElement[] {
-  return els.map((el) => ({ ...structuredClone(el), id: newId(), x: el.x + dx, y: el.y + dy }));
+  return freshGroups(els.map((el) => ({ ...structuredClone(el), id: newId(), x: el.x + dx, y: el.y + dy })));
+}
+
+/** Gives copies their own group ids, so a duplicated group doesn't join the original. */
+export function freshGroups<T extends GlyphElement>(els: T[]): T[] {
+  const map = new Map<string, string>();
+  return els.map((el) => {
+    if (!el.groupId) return el;
+    if (!map.has(el.groupId)) map.set(el.groupId, newId());
+    return { ...el, groupId: map.get(el.groupId) };
+  });
+}
+
+/** Adds every other member of any group touched by `ids`. Locked members stay out. */
+export function withGroups(ids: string[], els: GlyphElement[]): string[] {
+  const groups = new Set(els.filter((e) => e.groupId && ids.includes(e.id)).map((e) => e.groupId));
+  if (!groups.size) return ids;
+  const out = new Set(ids);
+  for (const e of els) if (e.groupId && groups.has(e.groupId) && !e.locked) out.add(e.id);
+  return [...out];
 }
 
 export function isLinear(el: GlyphElement): el is LinearElement {

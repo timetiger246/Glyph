@@ -56,6 +56,19 @@ export const I = {
       <path d="M4 21h7" strokeWidth={3} opacity={0.45} />
     </Icon>
   ),
+  group: () => (
+    <Icon>
+      <rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="3 3" />
+      <rect x="7" y="7" width="5" height="5" rx="1" />
+      <rect x="12" y="12" width="5" height="5" rx="1" />
+    </Icon>
+  ),
+  ungroup: () => (
+    <Icon>
+      <rect x="3" y="3" width="8" height="8" rx="1.5" />
+      <rect x="13" y="13" width="8" height="8" rx="1.5" />
+    </Icon>
+  ),
   eraser: () => (
     <Icon>
       <path d="M8.5 19.5h11M4.9 14.6l8.5-8.5a2 2 0 012.8 0l3.2 3.2a2 2 0 010 2.8L13 18.5a3 3 0 01-4.2 0l-3.9-3.9z" />

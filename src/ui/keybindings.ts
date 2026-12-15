@@ -40,6 +40,8 @@ export const ACTIONS: ActionDef[] = [
   { id: 'edit.redo', label: 'Redo', group: 'Edit', defaults: ['Mod+Shift+Z', 'Mod+Y'], scope: 'both' },
   { id: 'edit.selectAll', label: 'Select all', group: 'Edit', defaults: ['Mod+A'], scope: 'canvas' },
   { id: 'edit.duplicate', label: 'Duplicate', group: 'Edit', defaults: ['Mod+D'], scope: 'canvas' },
+  { id: 'edit.group', label: 'Group selection', group: 'Edit', defaults: ['Mod+G'], scope: 'canvas' },
+  { id: 'edit.ungroup', label: 'Ungroup', group: 'Edit', defaults: ['Mod+Shift+G'], scope: 'canvas' },
   { id: 'edit.lock', label: 'Lock selection', group: 'Edit', defaults: ['Mod+Shift+L'], scope: 'both' },
   { id: 'edit.forward', label: 'Bring forward', group: 'Edit', defaults: ['Mod+]'], scope: 'canvas' },
   { id: 'edit.front', label: 'Bring to front', group: 'Edit', defaults: ['Mod+Shift+]'], scope: 'canvas' },

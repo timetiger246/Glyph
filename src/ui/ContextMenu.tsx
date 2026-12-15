@@ -4,8 +4,7 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
-  duplicateSelected, endEditing, lockElements, reorder, resetZoom, selectAll, startEditing, unlockAll, unlockElements, zoomToFit, deleteSelected,
-} from '../core/actions';
+  duplicateSelected, endEditing, lockElements, reorder, resetZoom, selectAll, startEditing, unlockAll, unlockElements, zoomToFit, deleteSelected, groupSelected, ungroupSelected } from '../core/actions';
 import { getState, selectedElements, setState, useApp } from '../core/store';
 import type { FreedrawElement } from '../core/types';
 import { copySelectionToClipboard, pasteFromClipboard, setPointerWorld } from '../canvas/appClipboard';
@@ -92,6 +91,7 @@ function selectionItems(): Item[] {
   const sel = selectedElements();
   const one = sel.length === 1 ? sel[0] : null;
   const strokes = sel.filter((e): e is FreedrawElement => e.type === 'draw' && !e.highlight);
+  const gid = sel[0]?.groupId;
   return [
     { label: 'Cut', icon: <I.scissors />, keys: `${MOD}+X`, run: () => void copySelectionToClipboard(true) },
     { label: 'Copy', icon: <I.copy />, keys: `${MOD}+C`, run: () => void copySelectionToClipboard() },
@@ -102,6 +102,8 @@ function selectionItems(): Item[] {
     ...(strokes.length && strokes.length === sel.length
       ? [{ label: 'Convert to text', icon: <I.wand />, run: () => void convertStrokes(strokes) } as Item]
       : []),
+    ...(sel.length > 1 && !(gid && sel.every((e) => e.groupId === gid)) ? [{ label: 'Group', icon: <I.group />, keys: keysFor('edit.group'), run: groupSelected } as Item] : []),
+    ...(sel.some((e) => e.groupId) ? [{ label: 'Ungroup', icon: <I.ungroup />, keys: keysFor('edit.ungroup'), run: ungroupSelected } as Item] : []),
     { label: 'Bring to front', icon: <I.front />, keys: keysFor('edit.front'), run: () => reorder('front') },
     { label: 'Bring forward', icon: <I.forward />, keys: keysFor('edit.forward'), run: () => reorder('forward') },
     { label: 'Send backward', icon: <I.backward />, keys: keysFor('edit.backward'), run: () => reorder('backward') },

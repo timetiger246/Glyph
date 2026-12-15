@@ -3,8 +3,7 @@
  */
 import {
   deleteSelected, duplicateSelected, endEditing, lockElements, nudgeSelected, reorder, resetView, resetZoom, selectAll, setTool,
-  startEditing, toggleLockSelected, zoomBy, zoomToFit,
-} from '../core/actions';
+  startEditing, toggleLockSelected, zoomBy, zoomToFit, groupSelected, ungroupSelected } from '../core/actions';
 import { getState, redo, setState, undo } from '../core/store';
 import type { Tool } from '../core/types';
 import { copySelection, handleCanvasPaste } from '../canvas/appClipboard';
@@ -36,6 +35,8 @@ export const COMMANDS: Record<string, () => void> = {
   'edit.redo': redo,
   'edit.selectAll': selectAll,
   'edit.duplicate': duplicateSelected,
+  'edit.group': groupSelected,
+  'edit.ungroup': ungroupSelected,
   'edit.lock': () => {
     const id = getState().editingId;
     if (id) {

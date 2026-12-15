@@ -1,6 +1,6 @@
 import { emptyDoc, isDocEmpty, type RichDoc } from '../richtext/model';
 import { commonBounds, elementBounds } from './geometry';
-import { createText, duplicateElements, LINE_HEIGHT } from './elements';
+import { createText, duplicateElements, LINE_HEIGHT, newId } from './elements';
 import {
   getElement, getState, pushHistory, selectedElements, setState, snapshot, toast, updateElements, type AppState,
 } from './store';
@@ -126,6 +126,23 @@ export function duplicateSelected() {
   if (!sel.length) return;
   const copies = duplicateElements(sel, 16, 16);
   updateElements((els) => [...els, ...copies], { selectedIds: copies.map((c) => c.id) });
+}
+
+/** Groups the selection (merging any groups inside it) so it moves as one. */
+export function groupSelected() {
+  const s = getState();
+  const ids = new Set(s.selectedIds);
+  if (ids.size < 2) return;
+  const gid = newId();
+  updateElements((els) => els.map((e) => (ids.has(e.id) ? { ...e, groupId: gid } : e)));
+  toast('Grouped. Click any part to pick up the whole group.');
+}
+
+export function ungroupSelected() {
+  const s = getState();
+  const ids = new Set(s.selectedIds);
+  if (!s.elements.some((e) => ids.has(e.id) && e.groupId)) return;
+  updateElements((els) => els.map((e) => (ids.has(e.id) && e.groupId ? (({ groupId: _g, ...rest }) => rest as GlyphElement)(e) : e)));
 }
 
 export function insertElements(els: GlyphElement[]) {

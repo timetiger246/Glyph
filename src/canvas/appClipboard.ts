@@ -7,7 +7,7 @@
  *  - Pasting external text/HTML creates a new rich text box.
  */
 import { addTextElement, deleteSelected, insertElements, viewportCenterWorld } from '../core/actions';
-import { LINE_HEIGHT, newId } from '../core/elements';
+import { LINE_HEIGHT, freshGroups, newId } from '../core/elements';
 import { commonBounds } from '../core/geometry';
 import { getState, selectedElements, toast } from '../core/store';
 import type { GlyphElement, Point, TextElement } from '../core/types';
@@ -106,7 +106,7 @@ function pasteElements(payload: Payload) {
   // Paste centred on the pointer (or the click-to-type point).
   const dx = at.x - (b.x + b.width / 2);
   const dy = at.y - (b.y + b.height / 2);
-  const copies = els.map((el) => ({ ...el, id: newId(), x: el.x + dx, y: el.y + dy }));
+  const copies = freshGroups(els.map((el) => ({ ...el, id: newId(), x: el.x + dx, y: el.y + dy })));
   insertElements(copies);
 }
 

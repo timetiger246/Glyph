@@ -855,6 +855,39 @@ await test('paper backgrounds: pick from the menu, saved with the board', async 
   eq(await page.getAttribute('.g-grid', 'data-paper'), 'graph', 'shortcut brings the last paper back');
 });
 
+await test('groups: Ctrl+G groups, a click picks up the whole group, copies get their own group', async () => {
+  await page.keyboard.press('r');
+  await page.mouse.move(300, 300); await page.mouse.down(); await page.mouse.move(380, 360, { steps: 4 }); await page.mouse.up();
+  await page.keyboard.press('o');
+  await page.mouse.move(450, 300); await page.mouse.down(); await page.mouse.move(520, 360, { steps: 4 }); await page.mouse.up();
+  await page.keyboard.press('1');
+  await page.keyboard.press(`${MOD}+A`);
+  await page.keyboard.press(`${MOD}+G`);
+  const els = await elements();
+  assert(els[0].groupId && els[0].groupId === els[1].groupId, 'same group');
+  await page.mouse.click(800, 600);
+  eq((await state()).selectedIds.length, 0, 'deselected');
+  await page.mouse.click(300, 330);
+  eq((await state()).selectedIds.length, 2, 'click selects the whole group');
+  await page.mouse.move(300, 330); await page.mouse.down(); await page.mouse.move(340, 370, { steps: 5 }); await page.mouse.up();
+  const moved = await elements();
+  eq([moved[0].x - els[0].x, moved[1].x - els[1].x], [40, 40], 'group moves together');
+  await page.keyboard.press(`${MOD}+D`);
+  const all = await elements();
+  eq(all.length, 4, 'duplicated');
+  assert(all[2].groupId && all[2].groupId === all[3].groupId && all[2].groupId !== all[0].groupId, 'copy is its own group');
+  // Right-click offers Ungroup.
+  await page.mouse.click(800, 600);
+  await page.mouse.click(340, 370, { button: 'right' });
+  const items = await page.$$eval('.g-cmenu [role=menuitem]', (els) => els.map((e) => e.textContent));
+  assert(items.some((t) => t.startsWith('Ungroup')), `menu has Ungroup (${items})`);
+  await page.click('.g-cmenu [role=menuitem]:has-text("Ungroup")');
+  assert(!(await elements())[0].groupId, 'ungrouped');
+  await page.mouse.click(800, 600);
+  await page.mouse.click(340, 370);
+  eq((await state()).selectedIds.length, 1, 'now selects just one');
+});
+
 await test('eraser removes what it touches', async () => {
   await page.keyboard.press('l');
   await page.mouse.move(300, 300);

@@ -1,4 +1,4 @@
-import { applyStyle, deleteSelected, duplicateSelected, lockElements, patchSelected, reorder } from '../core/actions';
+import { applyStyle, deleteSelected, duplicateSelected, groupSelected, lockElements, patchSelected, reorder, ungroupSelected } from '../core/actions';
 import { PALETTE, PALETTE_TOKENS, cssColor } from '../core/colors';
 import { isLinear } from '../core/elements';
 import { getState, selectedElements, setState, shallowArrayEq, useApp } from '../core/store';
@@ -117,6 +117,7 @@ export function PropertiesPanel() {
   const highlights = sel.filter((e): e is FreedrawElement => e.type === 'draw' && !!e.highlight);
   if (!editing && (tool === 'highlighter' || (sel.length > 0 && highlights.length === sel.length))) return <HighlighterPanel sel={highlights} />;
   const showShape = SHAPE_TOOLS.has(tool) || shapes.length > 0;
+  const grouped = !!sel[0]?.groupId && sel.every((e) => e.groupId === sel[0].groupId);
   if (editing || (!showShape && sel.length === 0)) return null;
 
   const first = shapes[0];
@@ -265,6 +266,8 @@ export function PropertiesPanel() {
             <button className="g-btn sm" onClick={() => reorder('front')} data-tip={`Bring to front (${MOD}+⇧+])`} aria-label="Bring to front"><I.front /></button>
             <span className="g-sep" />
             <button className="g-btn sm" onClick={duplicateSelected} data-tip={`Duplicate (${MOD}+D)`} aria-label="Duplicate"><I.duplicate /></button>
+            {sel.length > 1 && !grouped && <button className="g-btn sm" onClick={groupSelected} data-tip={`Group: move as one (${MOD}+G)`} aria-label="Group"><I.group /></button>}
+            {sel.some((e) => e.groupId) && <button className="g-btn sm" onClick={ungroupSelected} data-tip={`Ungroup (${MOD}+⇧+G)`} aria-label="Ungroup"><I.ungroup /></button>}
             <button className="g-btn sm" onClick={() => lockElements(getState().selectedIds)} data-tip={`Lock: can't be moved, edited or erased (${MOD}+⇧+L)`} aria-label="Lock"><I.lock /></button>
             <button className="g-btn sm danger" onClick={deleteSelected} data-tip="Delete (Del)" aria-label="Delete"><I.trash /></button>
           </div>

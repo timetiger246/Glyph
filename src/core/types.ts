@@ -24,6 +24,8 @@ interface BaseElement {
   angle: number;
   opacity: number;
   locked?: boolean;
+  /** Elements sharing a group id are selected, moved and styled together. */
+  groupId?: string;
 }
 
 export interface ShapeStyle {
