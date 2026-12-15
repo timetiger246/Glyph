@@ -577,12 +577,12 @@ const clickMenu = async (label) => {
   await page.waitForFunction(() => !document.querySelector('.g-cmenu'));
 };
 
-await test('right-click shows Glyph’s own menu for the board, a selection and text', async () => {
+await test('right-click shows Glypha’s own menu for the board, a selection and text', async () => {
   // Empty board.
   await page.mouse.click(700, 500, { button: 'right' });
   await page.waitForSelector('.g-cmenu');
   const board = await menuItems();
-  for (const l of ['Paste', 'Select all', 'Fit everything', 'Hide grid', 'Dark mode', 'Export image…']) assert(board.includes(l), `board menu has ${l}`);
+  for (const l of ['Paste', 'Select all', 'Fit everything', 'Hide grid', 'Export image…']) assert(board.includes(l), `board menu has ${l}`);
   await page.keyboard.press('Escape');
   eq(await page.$('.g-cmenu'), null, 'Escape closes');
   // An object: right-click selects it and offers object actions.
@@ -762,6 +762,36 @@ await test('Settings opens from the ☰ menu and remembers choices', async () =>
   await page.waitForSelector('.g-canvas');
   const st = await state();
   eq([st.wheelZooms, st.themeAnimation, st.themeSystem, st.toolLocked], [false, 'none', true, true], 'settings saved');
+});
+
+await test('student-friendly toolbar: ranked order, number keys, tips, tooltips', async () => {
+  const order = await page.$$eval('.g-dock [data-tool]', (els) => els.map((e) => e.dataset.tool));
+  eq(order, ['select', 'draw', 'text', 'eraser', 'arrow', 'rectangle', 'ellipse', 'line', 'hand'], 'most important tools first');
+  eq(await page.textContent('[data-tool="draw"] .g-num'), '2', 'pen shows its number key');
+  // Welcome tips mention drawing, and step aside once a tool is picked.
+  assert((await page.textContent('.g-hint')).includes('Write by hand'), 'tips teach drawing');
+  await page.keyboard.press('2');
+  eq((await state()).tool, 'draw', '2 picks the pen');
+  eq(await page.locator('.g-hint').count(), 0, 'tips hide when drawing');
+  for (const [k, t] of [['3', 'text'], ['4', 'eraser'], ['5', 'arrow'], ['6', 'rectangle'], ['8', 'line'], ['1', 'select']]) {
+    await page.keyboard.press(k);
+    eq((await state()).tool, t, `${k} picks ${t}`);
+  }
+  // Toolbar names appear quickly on hover.
+  await page.hover('[data-tool="eraser"]');
+  await page.waitForTimeout(350);
+  eq(await page.evaluate(() => getComputedStyle(document.querySelector('[data-tool="eraser"] .g-tip')).opacity), '1', 'tool name shown');
+  // Side panel uses student words and the same styled tooltips.
+  await page.keyboard.press('2');
+  const headings = await page.$$eval('.g-panel h4', (els) => els.map((e) => e.textContent.trim()));
+  assert(headings.includes('Colour') && headings.includes('Thickness') && headings.some((h) => h.startsWith('See-through')), `plain words (${headings})`);
+  await page.hover('.g-panel [aria-label="Bold"]');
+  await page.waitForSelector('.g-tip-float');
+  eq(await page.textContent('.g-tip-float'), 'Bold', 'styled tooltip in the panel');
+  // Smart Write download shows a progress bar.
+  await page.evaluate(() => window.__glyph.setState({ smartWriteProgress: 0.5 }));
+  assert((await page.textContent('.g-progress')).includes('30 of about 60 MB'), 'download progress');
+  await page.screenshot({ path: join(out, 'student-ui.png') });
 });
 
 await test('eraser removes what it touches', async () => {

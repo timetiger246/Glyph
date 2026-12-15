@@ -25,14 +25,14 @@ export interface ActionDef {
 
 export const ACTIONS: ActionDef[] = [
   { id: 'tool.select', label: 'Select', group: 'Tools', defaults: ['V', '1'], scope: 'canvas' },
-  { id: 'tool.hand', label: 'Pan', group: 'Tools', defaults: ['H'], scope: 'canvas' },
-  { id: 'tool.text', label: 'Text', group: 'Tools', defaults: ['T', '2'], scope: 'canvas' },
-  { id: 'tool.rectangle', label: 'Rectangle', group: 'Tools', defaults: ['R', '3'], scope: 'canvas' },
-  { id: 'tool.ellipse', label: 'Ellipse', group: 'Tools', defaults: ['O', '4'], scope: 'canvas' },
+  { id: 'tool.draw', label: 'Draw', group: 'Tools', defaults: ['P', '2'], scope: 'canvas' },
+  { id: 'tool.text', label: 'Text', group: 'Tools', defaults: ['T', '3'], scope: 'canvas' },
+  { id: 'tool.eraser', label: 'Eraser', group: 'Tools', defaults: ['E', '4'], scope: 'canvas' },
   { id: 'tool.arrow', label: 'Arrow', group: 'Tools', defaults: ['A', '5'], scope: 'canvas' },
-  { id: 'tool.line', label: 'Line', group: 'Tools', defaults: ['L', '6'], scope: 'canvas' },
-  { id: 'tool.draw', label: 'Draw', group: 'Tools', defaults: ['P', '7'], scope: 'canvas' },
-  { id: 'tool.eraser', label: 'Eraser', group: 'Tools', defaults: ['E', '8'], scope: 'canvas' },
+  { id: 'tool.rectangle', label: 'Rectangle', group: 'Tools', defaults: ['R', '6'], scope: 'canvas' },
+  { id: 'tool.ellipse', label: 'Ellipse', group: 'Tools', defaults: ['O', '7'], scope: 'canvas' },
+  { id: 'tool.line', label: 'Line', group: 'Tools', defaults: ['L', '8'], scope: 'canvas' },
+  { id: 'tool.hand', label: 'Pan', group: 'Tools', defaults: ['H'], scope: 'canvas' },
   { id: 'tool.keep', label: 'Keep tool active', group: 'Tools', defaults: ['Q'], scope: 'canvas' },
 
   { id: 'edit.undo', label: 'Undo', group: 'Edit', defaults: ['Mod+Z'], scope: 'both' },

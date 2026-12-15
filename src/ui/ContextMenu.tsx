@@ -13,7 +13,6 @@ import { convertStrokes } from '../canvas/smartWrite';
 import { runClearFormatting, runFormatScience, toggleMark } from '../canvas/textCommands';
 import { MOD } from './Chrome';
 import { I } from './icons';
-import { toggleTheme } from './theme';
 import { keysFor } from './keybindings';
 
 type Item =
@@ -126,7 +125,6 @@ function boardItems(): Item[] {
     { label: 'Fit everything', icon: <I.fit />, keys: keysFor('view.fit'), disabled: !s.elements.length, run: () => zoomToFit() },
     { label: 'Zoom to 100%', icon: <I.focus />, keys: keysFor('view.zoomReset'), run: resetZoom },
     { label: s.grid ? 'Hide grid' : 'Show grid', icon: <I.grid />, keys: keysFor('view.grid'), run: () => setState({ grid: !s.grid }) },
-    { label: s.theme === 'dark' ? 'Light mode' : 'Dark mode', icon: s.theme === 'dark' ? <I.sun /> : <I.moon />, keys: keysFor('view.theme'), run: () => toggleTheme(s.contextMenu ?? undefined) },
     SEP,
     { label: 'Export image…', icon: <I.image />, keys: keysFor('file.export'), run: () => setState({ dialog: 'export' }) },
   ];

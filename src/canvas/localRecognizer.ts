@@ -5,7 +5,7 @@
 import { worldPoints } from '../core/elements';
 import { boundsOfPoints, elementBounds, type Box } from '../core/geometry';
 import { freedrawSize } from '../core/shapes';
-import { toast } from '../core/store';
+import { setState, toast } from '../core/store';
 import type { FreedrawElement } from '../core/types';
 import type { WorkerRequest, WorkerResponse } from './handwriting.worker';
 
@@ -44,7 +44,7 @@ export function isLocalRecognizerSupported(): boolean {
 let modelReady = false;
 function progressToast(loaded: number, total: number) {
   if (modelReady || !total) return;
-  toast(`Getting Smart Write ready (one-time download)… ${Math.round((loaded / total) * 100)}%`, 4000);
+  setState({ smartWriteProgress: Math.min(1, loaded / total) });
 }
 
 /** Downloads/warms the model ahead of time (called when Smart Write is switched on). */
@@ -52,6 +52,7 @@ export async function warmUpLocalRecognizer(): Promise<boolean> {
   const r = await call({ type: 'load' }, [], progressToast);
   const wasDownloading = !modelReady;
   modelReady = r.type === 'ready';
+  setState({ smartWriteProgress: null });
   if (r.type === 'error') {
     console.error('Glypha Smart Write:', r.message);
     toast('Smart Write couldn’t download its handwriting model. Check your connection and try again.', 5000);
@@ -128,6 +129,7 @@ function renderLine(strokes: FreedrawElement[]): { width: number; height: number
 export async function recognizeLocally(strokes: FreedrawElement[]): Promise<string | null> {
   const lines = groupIntoLines(strokes).map(renderLine);
   const r = await call({ type: 'recognize', lines }, lines.map((l) => l.data.buffer), progressToast);
+  setState({ smartWriteProgress: null });
   if (r.type === 'error') {
     console.error('Glypha Smart Write:', r.message);
     return null;

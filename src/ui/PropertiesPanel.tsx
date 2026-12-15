@@ -21,10 +21,10 @@ export function Swatches({ value, onPick, label }: { value: string | null; onPic
           role="radio"
           aria-checked={value === t}
           aria-label={PALETTE[t].label}
-          title={PALETTE[t].label}
+          data-tip={PALETTE[t].label}
         />
       ))}
-      <label className={`g-swatch custom${value && !PALETTE_TOKENS.includes(value as never) ? ' on' : ''}`} title="Custom colour">
+      <label className={`g-swatch custom${value && !PALETTE_TOKENS.includes(value as never) ? ' on' : ''}`} data-tip="Custom colour">
         <input type="color" value={value && value.startsWith('#') ? value : '#3366ff'} onChange={(e) => onPick(e.target.value)} aria-label="Custom colour" />
       </label>
     </div>
@@ -35,7 +35,7 @@ function Seg<T extends string | number>({ value, options, onPick, label }: { val
   return (
     <div className="g-seg" role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <button key={String(o.v)} className={`g-btn sm${o.v === value ? ' on' : ''}`} onClick={() => onPick(o.v)} role="radio" aria-checked={o.v === value} title={o.label} aria-label={o.label}>
+        <button key={String(o.v)} className={`g-btn sm${o.v === value ? ' on' : ''}`} onClick={() => onPick(o.v)} role="radio" aria-checked={o.v === value} data-tip={o.label} aria-label={o.label}>
           {o.icon}
         </button>
       ))}
@@ -79,8 +79,8 @@ export function PropertiesPanel() {
       {showShape && (
         <>
           <section>
-            <h4>Stroke</h4>
-            <Swatches value={cur.strokeColor} onPick={(c) => applyStyle({ strokeColor: c })} label="Stroke colour" />
+            <h4>Colour</h4>
+            <Swatches value={cur.strokeColor} onPick={(c) => applyStyle({ strokeColor: c })} label="Colour" />
           </section>
           {closed && (
             <section>
@@ -99,9 +99,9 @@ export function PropertiesPanel() {
             </section>
           )}
           <section>
-            <h4>Stroke width</h4>
+            <h4>Thickness</h4>
             <Seg
-              label="Stroke width"
+              label="Thickness"
               value={cur.strokeWidth}
               onPick={(v) => applyStyle({ strokeWidth: v })}
               options={[
@@ -114,9 +114,9 @@ export function PropertiesPanel() {
           </section>
           {!(kinds.size === 1 && kinds.has('draw')) && (
           <section>
-            <h4>Stroke style</h4>
+            <h4>Line style</h4>
             <Seg
-              label="Stroke style"
+              label="Line style"
               value={cur.strokeStyle}
               onPick={(v) => applyStyle({ strokeStyle: v })}
               options={[
@@ -152,7 +152,7 @@ export function PropertiesPanel() {
                     patchSelected((e) => (isLinear(e) ? { ...e, startArrow: on } : e));
                   }}
                   aria-label="Start arrowhead"
-                  title="Start arrowhead"
+                  data-tip="Start arrowhead"
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M20 12H4M9 7l-5 5 5 5" /></svg>
                 </button>
@@ -163,7 +163,7 @@ export function PropertiesPanel() {
                     patchSelected((e) => (isLinear(e) ? { ...e, endArrow: on } : e));
                   }}
                   aria-label="End arrowhead"
-                  title="End arrowhead"
+                  data-tip="End arrowhead"
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 12h16M15 7l5 5-5 5" /></svg>
                 </button>
@@ -178,7 +178,7 @@ export function PropertiesPanel() {
           <label className="g-toggle">
             <input type="checkbox" checked={smartWrite} onChange={(e) => void setSmartWrite(e.target.checked)} />
             <span className="g-toggle-track" />
-            <span>Convert handwriting to text</span>
+            <span>Turn handwriting into text</span>
           </label>
           {sel.length > 0 && shapes.length === sel.length && shapes.every((s) => s.type === 'draw') && (
             <button className="g-secondary sm" onClick={() => void convertStrokes(shapes as FreedrawElement[])}>
@@ -188,28 +188,30 @@ export function PropertiesPanel() {
         </section>
       )}
       <section>
-        <h4>Opacity</h4>
+        <h4>
+          See-through <span className="g-h4-val">{Math.round((1 - cur.opacity) * 100)}%</span>
+        </h4>
         <input
           className="g-range"
           type="range"
-          min={10}
-          max={100}
+          min={0}
+          max={90}
           step={5}
-          value={Math.round(cur.opacity * 100)}
-          onChange={(e) => applyStyle({ opacity: Number(e.target.value) / 100 })}
-          aria-label="Opacity"
+          value={Math.round((1 - cur.opacity) * 100)}
+          onChange={(e) => applyStyle({ opacity: 1 - Number(e.target.value) / 100 })}
+          aria-label="See-through"
         />
       </section>
       {sel.length > 0 && (
         <section>
           <h4>Actions</h4>
           <div className="g-seg tight">
-            <button className="g-btn sm" onClick={() => reorder('back')} title={`Send to back (${MOD}+⇧+[)`} aria-label="Send to back"><I.back /></button>
-            <button className="g-btn sm" onClick={() => reorder('front')} title={`Bring to front (${MOD}+⇧+])`} aria-label="Bring to front"><I.front /></button>
+            <button className="g-btn sm" onClick={() => reorder('back')} data-tip={`Send to back (${MOD}+⇧+[)`} aria-label="Send to back"><I.back /></button>
+            <button className="g-btn sm" onClick={() => reorder('front')} data-tip={`Bring to front (${MOD}+⇧+])`} aria-label="Bring to front"><I.front /></button>
             <span className="g-sep" />
-            <button className="g-btn sm" onClick={duplicateSelected} title={`Duplicate (${MOD}+D)`} aria-label="Duplicate"><I.duplicate /></button>
-            <button className="g-btn sm" onClick={() => lockElements(getState().selectedIds)} title={`Lock: can't be moved, edited or erased (${MOD}+⇧+L)`} aria-label="Lock"><I.lock /></button>
-            <button className="g-btn sm danger" onClick={deleteSelected} title="Delete (Del)" aria-label="Delete"><I.trash /></button>
+            <button className="g-btn sm" onClick={duplicateSelected} data-tip={`Duplicate (${MOD}+D)`} aria-label="Duplicate"><I.duplicate /></button>
+            <button className="g-btn sm" onClick={() => lockElements(getState().selectedIds)} data-tip={`Lock: can't be moved, edited or erased (${MOD}+⇧+L)`} aria-label="Lock"><I.lock /></button>
+            <button className="g-btn sm danger" onClick={deleteSelected} data-tip="Delete (Del)" aria-label="Delete"><I.trash /></button>
           </div>
         </section>
       )}

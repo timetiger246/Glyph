@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import { Canvas } from './canvas/Canvas';
 import { getState, useApp } from './core/store';
-import { EmptyHint, HistoryControls, Toasts, ToolDock, TopBar, ZoomControls } from './ui/Chrome';
+import { EmptyHint, HistoryControls, SmartWriteProgress, Toasts, ToolDock, TopBar, ZoomControls } from './ui/Chrome';
 import { Dialogs } from './ui/Dialogs';
 import { PropertiesPanel } from './ui/PropertiesPanel';
 import { TextToolbar } from './ui/TextToolbar';
 import { installShortcuts } from './ui/shortcuts';
 import { applyThemeToDocument, setTheme } from './ui/theme';
 import { ContextMenu } from './ui/ContextMenu';
+import { TipLayer } from './ui/TipLayer';
 
 export function App() {
   const theme = useApp((s) => s.theme);
@@ -43,6 +44,8 @@ export function App() {
         <HistoryControls />
       </div>
       <ContextMenu />
+      <TipLayer />
+      <SmartWriteProgress />
       <Toasts />
       <Dialogs />
     </div>

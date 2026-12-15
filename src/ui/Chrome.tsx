@@ -10,7 +10,7 @@ import { exportProjectFile, openProjectPicker } from '../persistence/files';
 import { I } from './icons';
 import { LogoMark } from './Logo';
 import { pickTheme } from './theme';
-import { keysFor, useBindings } from './keybindings';
+import { bindingsFor, keysFor, useBindings } from './keybindings';
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 export const MOD = isMac ? '⌘' : 'Ctrl';
@@ -28,43 +28,53 @@ function Tip({ label, keys }: { label: string; keys?: string }) {
 // Tool dock
 // ---------------------------------------------------------------------------
 
-const TOOLS: { tool: Tool; label: string; key: string; icon: () => React.ReactElement }[] = [
-  { tool: 'select', label: 'Select', key: 'V', icon: I.select },
-  { tool: 'hand', label: 'Pan', key: 'H', icon: I.hand },
-  { tool: 'text', label: 'Text', key: 'T', icon: I.text },
-  { tool: 'rectangle', label: 'Rectangle', key: 'R', icon: I.rectangle },
-  { tool: 'ellipse', label: 'Ellipse', key: 'O', icon: I.ellipse },
-  { tool: 'arrow', label: 'Arrow', key: 'A', icon: I.arrow },
-  { tool: 'line', label: 'Line', key: 'L', icon: I.line },
-  { tool: 'draw', label: 'Draw', key: 'P', icon: I.draw },
-  { tool: 'eraser', label: 'Eraser', key: 'E', icon: I.eraser },
+// Ranked by how much students use them: the most important on the left.
+const TOOLS: { tool: Tool; label: string; icon: () => React.ReactElement; group?: true }[] = [
+  { tool: 'select', label: 'Select', icon: I.select },
+  { tool: 'draw', label: 'Draw', icon: I.draw, group: true },
+  { tool: 'text', label: 'Text', icon: I.text },
+  { tool: 'eraser', label: 'Eraser', icon: I.eraser },
+  { tool: 'arrow', label: 'Arrow', icon: I.arrow, group: true },
+  { tool: 'rectangle', label: 'Rectangle', icon: I.rectangle },
+  { tool: 'ellipse', label: 'Ellipse', icon: I.ellipse },
+  { tool: 'line', label: 'Line', icon: I.line },
+  { tool: 'hand', label: 'Pan (or Space+drag)', icon: I.hand, group: true },
 ];
+
+/** The number key shown on a tool's icon (1–9), if it has one. */
+function numberKey(id: string) {
+  return bindingsFor(id).find((c) => /^\d$/.test(c));
+}
 
 export function ToolDock() {
   const tool = useApp((s) => s.tool);
-  const locked = useApp((s) => s.toolLocked);
   useBindings();
+  const [tapped, setTapped] = useState<string | null>(null);
+  const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   return (
     <div className="g-ui g-dock" role="toolbar" aria-label="Tools">
-      {TOOLS.map((t, i) => [
-        i === 2 && <span className="g-sep" key="sep" />,
+      {TOOLS.map((t) => [
+        t.group && <span className="g-sep" key={`sep-${t.tool}`} />,
         <button
           key={t.tool}
-          className={`g-btn${tool === t.tool ? ' on' : ''}`}
+          className={`g-btn${tool === t.tool ? ' on' : ''}${tapped === t.tool ? ' tip-now' : ''}`}
           onClick={() => setTool(t.tool)}
+          onPointerDown={(e) => {
+            // Touchscreens can't hover: show the tool's name for a moment after a tap.
+            if (e.pointerType === 'mouse') return;
+            clearTimeout(tapTimer.current);
+            setTapped(t.tool);
+            tapTimer.current = setTimeout(() => setTapped(null), 1300);
+          }}
           aria-label={t.label}
           aria-pressed={tool === t.tool}
           data-tool={t.tool}
         >
           <t.icon />
+          {numberKey(`tool.${t.tool}`) && <span className="g-num" aria-hidden>{numberKey(`tool.${t.tool}`)}</span>}
           <Tip label={t.label} keys={keysFor(`tool.${t.tool}`)} />
         </button>,
       ])}
-      <span className="g-sep" />
-      <button className={`g-btn lock${locked ? ' on' : ''}`} onClick={() => setState({ toolLocked: !locked })} aria-label="Keep tool active" aria-pressed={locked}>
-        <I.pin />
-        <Tip label={locked ? 'Tool stays active' : 'Keep tool active after drawing'} keys={keysFor('tool.keep')} />
-      </button>
     </div>
   );
 }
@@ -96,7 +106,6 @@ function TitleInput() {
 function MainMenu({ onClose }: { onClose: () => void }) {
   const grid = useApp((s) => s.grid);
   const anyLocked = useApp((s) => s.elements.some((e) => e.locked));
-  const theme = useApp((s) => s.theme);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -139,7 +148,6 @@ function MainMenu({ onClose }: { onClose: () => void }) {
       {item(<I.image />, 'Export image…', () => setState({ dialog: 'export' }), `${MOD}+⇧+E`)}
       <div className="g-menu-sep" />
       {item(<I.grid />, grid ? 'Hide grid' : 'Show grid', () => setState({ grid: !grid }), keysFor('view.grid'))}
-      {item(theme === 'dark' ? <I.sun /> : <I.moon />, theme === 'dark' ? 'Light mode' : 'Dark mode', () => pickTheme(theme === 'dark' ? 'light' : 'dark'), keysFor('view.theme'))}
       {anyLocked && item(<I.lock open />, 'Unlock everything', unlockAll)}
       <div className="g-menu-sep" />
       {item(<I.settings />, 'Settings', () => setState({ dialog: 'settings' }), keysFor('view.settings'))}
@@ -265,19 +273,54 @@ export function Toasts() {
 }
 
 export function EmptyHint() {
-  const show = useApp((s) => s.elements.length === 0 && !s.editingId && !s.hintDismissed);
+  // Only on a fresh, empty board while the Select tool is on: once a student
+  // picks the pen or any other tool, the tips get out of the way.
+  const show = useApp((s) => s.elements.length === 0 && !s.editingId && !s.hintDismissed && s.tool === 'select');
+  useBindings();
   if (!show) return null;
+  const draw = numberKey('tool.draw') ?? keysFor('tool.draw');
   return (
     <div className="g-hint" aria-hidden>
       <div className="g-hint-mark">
         <LogoMark size={40} />
       </div>
-      <p className="g-hint-title">Click anywhere and start typing.</p>
-      <p className="g-hint-sub">
-        Paste from anywhere with <kbd>{MOD}+V</kbd>; subscripts, superscripts and formatting come with it.
-        <br />
-        Scroll or <kbd>Space</kbd>+drag to move · <kbd>?</kbd> for shortcuts
-      </p>
+      <p className="g-hint-title">Welcome to Glypha</p>
+      <ol className="g-hint-steps">
+        <li>
+          <span className="g-hint-icon"><I.text /></span>
+          <span><b>Type:</b> click anywhere and start typing, or paste with <kbd>{MOD}+V</kbd></span>
+        </li>
+        <li>
+          <span className="g-hint-icon"><I.draw /></span>
+          <span><b>Write by hand:</b> pick the pen{draw && <> or press <kbd>{draw}</kbd></>}</span>
+        </li>
+        <li>
+          <span className="g-hint-icon"><I.select /></span>
+          <span><b>More:</b> right-click anything, or press <kbd>?</kbd> for shortcuts</span>
+        </li>
+      </ol>
+    </div>
+  );
+}
+
+/** Shown while Smart Write's handwriting model downloads (first use only). */
+export function SmartWriteProgress() {
+  const p = useApp((s) => s.smartWriteProgress);
+  if (p === null) return null;
+  const mb = Math.round(p * 60);
+  return (
+    <div className="g-ui g-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)} aria-label="Getting Smart Write ready">
+      <div className="g-progress-text">
+        <I.draw />
+        <span>
+          <b>Getting Smart Write ready</b>
+          <br />
+          One-time download, {mb} of about 60 MB. You can keep working.
+        </span>
+      </div>
+      <div className="g-progress-bar">
+        <span style={{ width: `${Math.max(3, p * 100)}%` }} />
+      </div>
     </div>
   );
 }

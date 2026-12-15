@@ -158,7 +158,7 @@ function KeyRow({ action, recording, setRecording, query }: { action: ActionDef;
             <span key={c} className="g-key rec">Press keys…</span>
           ) : (
             <span key={c} className="g-key-wrap">
-              <button className="g-key" onClick={() => setRecording({ id: action.id, replace: c })} title="Click to change">
+              <button className="g-key" onClick={() => setRecording({ id: action.id, replace: c })} data-tip="Click to change">
                 {formatCombo(c)}
               </button>
               <button className="g-key-x" onClick={() => removeCombo(action.id, c)} aria-label={`Remove ${formatCombo(c)}`}>
@@ -171,13 +171,13 @@ function KeyRow({ action, recording, setRecording, query }: { action: ActionDef;
           <span className="g-key rec">Press keys…</span>
         ) : (
           combos.length < 4 && (
-            <button className="g-key add" onClick={() => setRecording({ id: action.id })} aria-label={`Add shortcut for ${action.label}`} title="Add a shortcut">
+            <button className="g-key add" onClick={() => setRecording({ id: action.id })} aria-label={`Add shortcut for ${action.label}`} data-tip="Add a shortcut">
               +
             </button>
           )
         )}
         {isCustomized(action.id) && (
-          <button className="g-key-reset" onClick={() => resetAction(action.id)} title="Back to default">
+          <button className="g-key-reset" onClick={() => resetAction(action.id)} data-tip="Back to default">
             Reset
           </button>
         )}

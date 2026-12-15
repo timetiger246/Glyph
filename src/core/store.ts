@@ -44,6 +44,8 @@ export interface AppState {
   themeSystem: boolean;
   themeAnimation: ThemeAnimation;
   smartWriteBusy: boolean;
+  /** 0..1 while Smart Write's model downloads, otherwise null. */
+  smartWriteProgress: number | null;
   /** Open right-click menu, in screen coordinates. */
   contextMenu: { x: number; y: number; world: Point; lockedId?: string; text?: boolean } | null;
   /** Click-to-type point (world coordinates). */
@@ -77,6 +79,7 @@ export const initialState: AppState = {
   themeSystem: false,
   themeAnimation: 'auto',
   smartWriteBusy: false,
+  smartWriteProgress: null,
   contextMenu: null,
   caret: null,
   title: 'Untitled',

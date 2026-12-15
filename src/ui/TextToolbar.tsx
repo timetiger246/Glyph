@@ -68,7 +68,7 @@ export function TextToolbar() {
   const align = ms?.align ?? 'left';
 
   const btn = (on: boolean | undefined, label: string, keys: string, onClick: () => void, content: React.ReactNode) => (
-    <button className={`g-btn sm${on ? ' on' : ''}`} onPointerDown={noBlur} onClick={onClick} aria-label={label} aria-pressed={!!on} title={keys ? `${label} (${keys})` : label}>
+    <button className={`g-btn sm${on ? ' on' : ''}`} onPointerDown={noBlur} onClick={onClick} aria-label={label} aria-pressed={!!on} data-tip={keys ? `${label} (${keys})` : label}>
       {content}
     </button>
   );
@@ -126,7 +126,7 @@ export function TextToolbar() {
       {btn(ms?.va === 'sup', 'Superscript', `${MOD}+.`, () => toggleMark('sup'), <span className="g-glyph">x<sup>2</sup></span>)}
       <span className="g-sep" />
       <div className="g-rel">
-        <button className="g-btn sm" onPointerDown={noBlur} onClick={() => setPop(pop === 'color' ? null : 'color')} aria-label="Text colour" title="Text colour">
+        <button className="g-btn sm" onPointerDown={noBlur} onClick={() => setPop(pop === 'color' ? null : 'color')} aria-label="Text colour" data-tip="Text colour">
           <span className="g-color-dot" style={{ background: cssColor(color) }} />
         </button>
         <Pop open={pop === 'color'}>
