@@ -26,7 +26,8 @@ npm run build        # type-check and production build into dist/
 - **Smart Write** (Draw tool panel or main menu): write with the Draw tool, pause, and your handwriting is replaced in place by a text box. Chemistry like H2O becomes H₂O. Ctrl+Z brings the ink back. Recognition runs entirely on your computer with Glyph's own recognizer: an open-source handwriting model ([TrOCR small](https://huggingface.co/Xenova/trocr-small-handwritten), MIT licensed) running in a Web Worker via [transformers.js](https://github.com/huggingface/transformers.js). The first time you turn Smart Write on it downloads the model once (about 60 MB) from Hugging Face; after that it works offline. Your writing never leaves the device. Ink is split into lines, and each line is read separately. Neat, printed writing gives the best results. In browsers that have the built-in [Handwriting Recognition API](https://developer.chrome.com/docs/web-platform/handwriting-recognition) (Chrome on ChromeOS), that is used instead. Strokes you've selected can also be converted with "Convert selection to text".
 - **Navigation:** scroll or pinch to zoom toward the cursor (switch the mouse wheel to scrolling in the menu). Pan with a trackpad, <kbd>Space</kbd>+drag, the middle mouse button or the Hand tool (<kbd>H</kbd>).
 - **Saving:** work autosaves in the browser and is restored on reopen. <kbd>Ctrl</kbd>+<kbd>S</kbd> downloads a `.glyph` project file (JSON), <kbd>Ctrl</kbd>+<kbd>O</kbd> opens one, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> exports a PNG.
-- Press <kbd>?</kbd> for all shortcuts.
+- Press <kbd>?</kbd> (or the keyboard button, top right) for all shortcuts. Click any shortcut there to rebind it; changes are saved in your browser and "Reset all" restores the defaults.
+- **Right-click** anything for actions; **lock** objects (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>) so they can't be moved or erased.
 
 ## Architecture
 

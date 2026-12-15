@@ -19,7 +19,8 @@ mkdirSync(out, { recursive: true });
 const PORT = 5188;
 const URL = `http://localhost:${PORT}/`;
 
-const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'pipe' });
+// Run Vite's own script (not via npx) so killing it really stops the server.
+const server = spawn(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'pipe' });
 let serverLog = '';
 server.stdout.on('data', (d) => (serverLog += d));
 server.stderr.on('data', (d) => (serverLog += d));
@@ -687,6 +688,58 @@ await test('locked objects can’t be selected, moved, erased or deleted until u
   eq((await elements())[0].locked, true, 'redo button locks again');
 });
 
+await test('keybind editor: rebind a tool, it works right away, survives reload, and resets', async () => {
+  await page.keyboard.press('?');
+  await page.waitForSelector('.g-modal .g-key-row');
+  // Change Rectangle's "R" to "G".
+  await page.click('.g-key-row[data-action="tool.rectangle"] .g-key:has-text("R")');
+  await page.waitForSelector('.g-key.rec');
+  await page.keyboard.press('g');
+  await page.waitForSelector('.g-key-row[data-action="tool.rectangle"] .g-key:has-text("G")');
+  // Give Draw the "E" key: it moves away from Eraser.
+  await page.hover('.g-key-row[data-action="tool.draw"]');
+  await page.click('.g-key-row[data-action="tool.draw"] .g-key.add');
+  await page.keyboard.press('e');
+  assert((await page.textContent('.g-keys-note')).includes('Eraser'), 'says where the key came from');
+  // Text shortcuts need a modifier.
+  await page.hover('.g-key-row[data-action="text.bold"]');
+  await page.click('.g-key-row[data-action="text.bold"] .g-key.add');
+  await page.keyboard.press('k');
+  assert((await page.textContent('.g-keys-note')).includes('needs Ctrl or Alt'), 'plain letters refused for text');
+  await page.keyboard.press(`${MOD}+k`);
+  await page.waitForSelector('.g-key-row[data-action="text.bold"] .g-key:has-text("K")');
+  await page.screenshot({ path: join(out, 'keybinds.png') });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.g-modal'));
+  await page.keyboard.press('g');
+  eq((await state()).tool, 'rectangle', 'G now picks the rectangle');
+  await page.keyboard.press('r');
+  eq((await state()).tool, 'rectangle', 'R no longer does anything');
+  await page.keyboard.press('e');
+  eq((await state()).tool, 'draw', 'E now draws');
+  // The new text shortcut works while typing.
+  await page.keyboard.press('v');
+  await page.mouse.click(600, 300);
+  await page.keyboard.type('Hi');
+  await page.keyboard.press(`${MOD}+a`);
+  await page.keyboard.press(`${MOD}+k`);
+  await page.keyboard.press('Escape');
+  eq(show((await elements())[0].doc), ['[Hi:b]'], 'rebound bold works in the editor');
+  // Tooltips follow the new keys.
+  assert((await page.textContent('[data-tool="rectangle"] .g-tip')).includes('G'), 'tooltip shows the new key');
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  await page.keyboard.press('g');
+  eq((await state()).tool, 'rectangle', 'binding saved');
+  await page.keyboard.press('?');
+  await page.click('.g-keys-bar button:has-text("Reset all")');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('r');
+  eq((await state()).tool, 'rectangle', 'defaults back');
+  await page.keyboard.press('e');
+  eq((await state()).tool, 'eraser', 'eraser key back');
+});
+
 await test('eraser removes what it touches', async () => {
   await page.keyboard.press('l');
   await page.mouse.move(300, 300);
@@ -740,7 +793,9 @@ await test('PNG export renders text and shapes', async () => {
 await test('dark mode toggles and text stays readable', async () => {
   await setClipboard(GOOGLE_DOCS, 'x');
   await page.keyboard.press(`${MOD}+V`);
-  await page.click('button[aria-label="Toggle theme"]');
+  // The theme switch is always visible in the top right.
+  assert(await page.isVisible('.g-topbar.right button[aria-label="Dark mode"]'), 'theme switch visible');
+  await page.click('.g-topbar.right button[aria-label="Dark mode"]');
   await page.waitForTimeout(400);
   const colors = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, text: getComputedStyle(document.querySelector('.g-text')).color }));
   eq(colors.bg, 'rgb(19, 19, 22)', 'dark background');

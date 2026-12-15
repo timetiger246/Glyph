@@ -18,7 +18,9 @@ import {
   markState, marksAt, orderRange, paragraphLength, replaceRange, setAlign, sliceDoc, splitParagraph, toggleMarkPatch,
   type Marks, type MarksPatch, type Pos, type Range, type RichDoc,
 } from '../richtext/model';
-import { runFormatScience, setActiveEditor, type EditorApi } from './textCommands';
+import { setActiveEditor, type EditorApi } from './textCommands';
+import { actionForCombo, comboFromEvent } from '../ui/keybindings';
+import { COMMANDS } from '../ui/shortcuts';
 
 interface UndoEntry {
   doc: RichDoc;
@@ -372,27 +374,37 @@ export function useTextEditor(ref: React.RefObject<HTMLDivElement | null>, el: T
         insertAtSelection('\t');
         return;
       }
-      if (!mod) return;
+      if (mod && e.shiftKey && k === 'v') {
+        plainPaste.current = true; // the paste event follows
+        return;
+      }
+      const combo = comboFromEvent(e);
+      const id = combo ? actionForCombo(combo, 'text') : null;
+      if (!id) return;
       const handled = (() => {
-        if (k === 'z' && !e.shiftKey) return undo(), true;
-        if ((k === 'z' && e.shiftKey) || k === 'y') return redo(), true;
-        if (k === 'b') return api.toggle('b'), true;
-        if (k === 'i') return api.toggle('i'), true;
-        if (k === 'u') return api.toggle('u'), true;
-        if (e.key === '.' || (e.shiftKey && (e.key === '+' || e.key === '='))) return api.toggle('sup'), true;
-        if (e.key === ',' || (!e.shiftKey && e.key === '=')) return api.toggle('sub'), true;
-        if (e.shiftKey && k === 'x') return api.toggle('s'), true;
-        if (e.shiftKey && k === 'v') return (plainPaste.current = true), false;
-        if (e.shiftKey && k === 'f') return runFormatScience(), true;
-        if (e.key === '\\') {
-          api.transform((doc, r) =>
-            r
-              ? applyMarks(doc, r.start, r.end, { b: null, i: null, u: null, s: null, code: null, va: null, color: null, size: null })
-              : applyMarksAll(doc, {}),
-          );
-          return true;
+        switch (id) {
+          case 'edit.undo': return undo(), true;
+          case 'edit.redo': return redo(), true;
+          case 'text.bold': return api.toggle('b'), true;
+          case 'text.italic': return api.toggle('i'), true;
+          case 'text.underline': return api.toggle('u'), true;
+          case 'text.strike': return api.toggle('s'), true;
+          case 'text.sub': return api.toggle('sub'), true;
+          case 'text.sup': return api.toggle('sup'), true;
+          case 'text.clear':
+            api.transform((doc, r) =>
+              r
+                ? applyMarks(doc, r.start, r.end, { b: null, i: null, u: null, s: null, code: null, va: null, color: null, size: null })
+                : applyMarksAll(doc, {}),
+            );
+            return true;
+          default: {
+            const run = COMMANDS[id];
+            if (!run) return false;
+            run();
+            return true;
+          }
         }
-        return false;
       })();
       if (handled) e.preventDefault();
     };

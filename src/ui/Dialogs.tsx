@@ -5,6 +5,10 @@ import { canvasToBlob, renderElementsToCanvas } from '../persistence/exportPng';
 import { downloadBlob, safeFileName } from '../persistence/files';
 import { MOD } from './Chrome';
 import { I } from './icons';
+import {
+  ACTIONS, FIXED, assignCombo, bindingsFor, comboFromEvent, formatCombo, isCustomized, isReserved, removeCombo, resetAction,
+  resetAllBindings, useBindings, type ActionDef,
+} from './keybindings';
 
 function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   useEffect(() => {
@@ -135,88 +139,127 @@ export function ExportDialog() {
   );
 }
 
-const SHORTCUTS: [string, [string, string][]][] = [
-  [
-    'Tools',
-    [
-      ['Select', 'V or 1'],
-      ['Pan', 'H, Space+drag, middle mouse'],
-      ['Text', 'T or 2, or just click and type'],
-      ['Rectangle', 'R or 3'],
-      ['Ellipse', 'O or 4'],
-      ['Arrow', 'A or 5'],
-      ['Line', 'L or 6'],
-      ['Draw', 'P or 7'],
-      ['Eraser', 'E or 8'],
-      ['Keep tool active', 'Q'],
-    ],
-  ],
-  [
-    'Text',
-    [
-      ['Bold / Italic / Underline', `${MOD}+B / I / U`],
-      ['Subscript', `${MOD}+,`],
-      ['Superscript', `${MOD}+.`],
-      ['Strikethrough', `${MOD}+⇧+X`],
-      ['Format science (H2O → H₂O)', `${MOD}+⇧+F`],
-      ['Clear formatting', `${MOD}+\\`],
-      ['Paste without formatting', `${MOD}+⇧+V`],
-      ['Edit selected text box', 'Enter'],
-      ['Finish editing', 'Esc'],
-    ],
-  ],
-  [
-    'Edit',
-    [
-      ['Undo / Redo', `${MOD}+Z / ${MOD}+⇧+Z`],
-      ['Copy / Cut / Paste', `${MOD}+C / X / V`],
-      ['Duplicate', `${MOD}+D`],
-      ['Delete', 'Delete or Backspace'],
-      ['Select all', `${MOD}+A`],
-      ['Lock selection', `${MOD}+⇧+L`],
-      ['More actions', 'Right-click'],
-      ['Bring forward / to front', `${MOD}+] / ${MOD}+⇧+]`],
-      ['Send backward / to back', `${MOD}+[ / ${MOD}+⇧+[`],
-      ['Nudge', 'Arrow keys (⇧ for 10)'],
-      ['Duplicate while dragging', 'Alt+drag'],
-      ['Constrain / keep proportions', '⇧ while dragging'],
-    ],
-  ],
-  [
-    'View',
-    [
-      ['Zoom in / out', `${MOD}++ / ${MOD}+−, ${MOD}+scroll, pinch`],
-      ['Reset zoom', `${MOD}+0`],
-      ['Back to centre', '⇧+0'],
-      ['Fit everything', '⇧+1'],
-      ['Toggle grid', `${MOD}+'`],
-      ['Dark / light mode', '⇧+Alt+D'],
-      ['Save project file', `${MOD}+S`],
-      ['Open project', `${MOD}+O`],
-      ['Export image', `${MOD}+⇧+E`],
-    ],
-  ],
-];
+const GROUPS = ['Tools', 'Edit', 'Text', 'View', 'File'] as const;
+
+type Recording = { id: string; replace?: string } | null;
+
+function KeyRow({ action, recording, setRecording, query }: { action: ActionDef; recording: Recording; setRecording: (r: Recording) => void; query: string }) {
+  const combos = bindingsFor(action.id);
+  const rec = recording?.id === action.id ? recording : null;
+  if (query && !action.label.toLowerCase().includes(query) && !combos.some((c) => formatCombo(c).toLowerCase().includes(query))) return null;
+  return (
+    <div className={`g-key-row${rec ? ' recording' : ''}`} data-action={action.id}>
+      <dt>{action.label}</dt>
+      <dd>
+        {combos.map((c) =>
+          rec?.replace === c ? (
+            <span key={c} className="g-key rec">Press keys…</span>
+          ) : (
+            <span key={c} className="g-key-wrap">
+              <button className="g-key" onClick={() => setRecording({ id: action.id, replace: c })} title="Click to change">
+                {formatCombo(c)}
+              </button>
+              <button className="g-key-x" onClick={() => removeCombo(action.id, c)} aria-label={`Remove ${formatCombo(c)}`}>
+                <I.close />
+              </button>
+            </span>
+          ),
+        )}
+        {rec && !rec.replace ? (
+          <span className="g-key rec">Press keys…</span>
+        ) : (
+          combos.length < 4 && (
+            <button className="g-key add" onClick={() => setRecording({ id: action.id })} aria-label={`Add shortcut for ${action.label}`} title="Add a shortcut">
+              +
+            </button>
+          )
+        )}
+        {isCustomized(action.id) && (
+          <button className="g-key-reset" onClick={() => resetAction(action.id)} title="Back to default">
+            Reset
+          </button>
+        )}
+      </dd>
+    </div>
+  );
+}
 
 export function ShortcutsDialog() {
+  useBindings();
+  const [recording, setRecording] = useState<Recording>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const recRef = useRef<Recording>(null);
+  recRef.current = recording;
+
+  // Registered on mount (before the modal's own Escape handler) so a key
+  // press while recording is captured here and nowhere else.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const rec = recRef.current;
+      if (!rec) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape') {
+        setRecording(null);
+        setNote(null);
+        return;
+      }
+      const combo = comboFromEvent(e);
+      if (!combo) return; // just a modifier so far
+      const action = ACTIONS.find((a) => a.id === rec.id)!;
+      if (isReserved(combo)) {
+        setNote(`${formatCombo(combo)} is reserved. Try another key.`);
+        return;
+      }
+      if (action.scope !== 'canvas' && !/^(Mod|Alt)\+/.test(combo)) {
+        setNote(`${action.label} also works while typing, so it needs Ctrl or Alt. Try again.`);
+        return;
+      }
+      const taken = assignCombo(rec.id, combo, rec.replace);
+      setNote(taken.length ? `${formatCombo(combo)} moved here from ${taken.join(', ')}.` : null);
+      setRecording(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
+  const q = query.trim().toLowerCase();
   return (
     <Modal title="Keyboard shortcuts" onClose={() => setState({ dialog: null })} wide>
+      <div className="g-keys-bar">
+        <input className="g-input" placeholder="Search shortcuts" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search shortcuts" />
+        <span className={`g-keys-note${note ? ' show' : ''}`} role="status">
+          {note ?? 'Click a shortcut to change it, or + to add another.'}
+        </span>
+        <button className="g-btn text" onClick={() => { resetAllBindings(); setNote('All shortcuts are back to their defaults.'); }}>
+          Reset all
+        </button>
+      </div>
       <div className="g-shortcuts scroll">
-        {SHORTCUTS.map(([title, rows]) => (
-          <section key={title}>
-            <h3>{title}</h3>
+        {GROUPS.map((g) => (
+          <section key={g}>
+            <h3>{g}</h3>
             <dl>
-              {rows.map(([a, k]) => (
-                <div key={a}>
-                  <dt>{a}</dt>
-                  <dd>
-                    <kbd>{k}</kbd>
-                  </dd>
-                </div>
+              {ACTIONS.filter((a) => a.group === g).map((a) => (
+                <KeyRow key={a.id} action={a} recording={recording} setRecording={(r) => { setNote(null); setRecording(r); }} query={q} />
               ))}
             </dl>
           </section>
         ))}
+        <section>
+          <h3>Always</h3>
+          <dl>
+            {FIXED.filter(([l]) => !q || l.toLowerCase().includes(q)).map(([label, keys]) => (
+              <div key={label} className="g-key-row fixed">
+                <dt>{label}</dt>
+                <dd>
+                  <kbd>{keys.replace(/Mod/g, MOD)}</kbd>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       </div>
     </Modal>
   );

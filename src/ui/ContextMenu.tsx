@@ -14,6 +14,7 @@ import { runClearFormatting, runFormatScience, toggleMark } from '../canvas/text
 import { MOD } from './Chrome';
 import { I } from './icons';
 import { toggleTheme } from './theme';
+import { keysFor } from './keybindings';
 
 type Item =
   | { sep: true }
@@ -59,17 +60,17 @@ function textItems(): Item[] {
     { label: 'Paste', icon: <I.clipboard />, keys: `${MOD}+V`, run: () => void pasteIntoEditor() },
     { label: 'Select all text', icon: <I.selectAll />, keys: `${MOD}+A`, run: () => document.execCommand('selectAll') },
     SEP,
-    { label: 'Bold', keys: `${MOD}+B`, icon: <b className="g-cm-glyph">B</b>, run: () => toggleMark('b') },
-    { label: 'Italic', keys: `${MOD}+I`, icon: <i className="g-cm-glyph">I</i>, run: () => toggleMark('i') },
-    { label: 'Subscript', keys: `${MOD}+,`, icon: <span className="g-cm-glyph">x<sub>2</sub></span>, run: () => toggleMark('sub') },
-    { label: 'Superscript', keys: `${MOD}+.`, icon: <span className="g-cm-glyph">x<sup>2</sup></span>, run: () => toggleMark('sup') },
-    { label: 'Format as science', icon: <I.flask />, keys: `${MOD}+⇧+F`, run: runFormatScience },
-    { label: 'Clear formatting', icon: <I.eraseFormat />, keys: `${MOD}+\\`, run: runClearFormatting },
+    { label: 'Bold', keys: keysFor('text.bold'), icon: <b className="g-cm-glyph">B</b>, run: () => toggleMark('b') },
+    { label: 'Italic', keys: keysFor('text.italic'), icon: <i className="g-cm-glyph">I</i>, run: () => toggleMark('i') },
+    { label: 'Subscript', keys: keysFor('text.sub'), icon: <span className="g-cm-glyph">x<sub>2</sub></span>, run: () => toggleMark('sub') },
+    { label: 'Superscript', keys: keysFor('text.sup'), icon: <span className="g-cm-glyph">x<sup>2</sup></span>, run: () => toggleMark('sup') },
+    { label: 'Format as science', icon: <I.flask />, keys: keysFor('text.science'), run: runFormatScience },
+    { label: 'Clear formatting', icon: <I.eraseFormat />, keys: keysFor('text.clear'), run: runClearFormatting },
     SEP,
     {
       label: 'Lock text box',
       icon: <I.lock />,
-      keys: `${MOD}+⇧+L`,
+      keys: keysFor('edit.lock'),
       run: () => {
         const id = getState().editingId;
         if (!id) return;
@@ -96,18 +97,18 @@ function selectionItems(): Item[] {
     { label: 'Cut', icon: <I.scissors />, keys: `${MOD}+X`, run: () => void copySelectionToClipboard(true) },
     { label: 'Copy', icon: <I.copy />, keys: `${MOD}+C`, run: () => void copySelectionToClipboard() },
     { label: 'Paste', icon: <I.clipboard />, keys: `${MOD}+V`, run: pasteHere() },
-    { label: 'Duplicate', icon: <I.duplicate />, keys: `${MOD}+D`, run: duplicateSelected },
+    { label: 'Duplicate', icon: <I.duplicate />, keys: keysFor('edit.duplicate'), run: duplicateSelected },
     SEP,
     ...(one?.type === 'text' ? [{ label: 'Edit text', icon: <I.pencil />, keys: 'Enter', run: () => startEditing(one.id, 'end') } as Item] : []),
     ...(strokes.length && strokes.length === sel.length
       ? [{ label: 'Convert to text', icon: <I.wand />, run: () => void convertStrokes(strokes) } as Item]
       : []),
-    { label: 'Bring to front', icon: <I.front />, keys: `${MOD}+⇧+]`, run: () => reorder('front') },
-    { label: 'Bring forward', icon: <I.forward />, keys: `${MOD}+]`, run: () => reorder('forward') },
-    { label: 'Send backward', icon: <I.backward />, keys: `${MOD}+[`, run: () => reorder('backward') },
-    { label: 'Send to back', icon: <I.back />, keys: `${MOD}+⇧+[`, run: () => reorder('back') },
+    { label: 'Bring to front', icon: <I.front />, keys: keysFor('edit.front'), run: () => reorder('front') },
+    { label: 'Bring forward', icon: <I.forward />, keys: keysFor('edit.forward'), run: () => reorder('forward') },
+    { label: 'Send backward', icon: <I.backward />, keys: keysFor('edit.backward'), run: () => reorder('backward') },
+    { label: 'Send to back', icon: <I.back />, keys: keysFor('edit.back'), run: () => reorder('back') },
     SEP,
-    { label: sel.length > 1 ? `Lock ${sel.length} objects` : 'Lock', icon: <I.lock />, keys: `${MOD}+⇧+L`, run: () => lockElements(sel.map((e) => e.id)) },
+    { label: sel.length > 1 ? `Lock ${sel.length} objects` : 'Lock', icon: <I.lock />, keys: keysFor('edit.lock'), run: () => lockElements(sel.map((e) => e.id)) },
     { label: 'Zoom to selection', icon: <I.focus />, run: () => zoomToFit(sel) },
     SEP,
     { label: 'Delete', icon: <I.trash />, keys: 'Del', danger: true, run: deleteSelected },
@@ -119,15 +120,15 @@ function boardItems(): Item[] {
   const anyLocked = s.elements.some((e) => e.locked);
   return [
     { label: 'Paste', icon: <I.clipboard />, keys: `${MOD}+V`, run: pasteHere() },
-    { label: 'Select all', icon: <I.selectAll />, keys: `${MOD}+A`, disabled: !s.elements.some((e) => !e.locked), run: selectAll },
+    { label: 'Select all', icon: <I.selectAll />, keys: keysFor('edit.selectAll'), disabled: !s.elements.some((e) => !e.locked), run: selectAll },
     ...(anyLocked ? [{ label: 'Unlock everything', icon: <I.lock open />, run: unlockAll } as Item] : []),
     SEP,
-    { label: 'Fit everything', icon: <I.fit />, keys: '⇧+1', disabled: !s.elements.length, run: () => zoomToFit() },
-    { label: 'Zoom to 100%', icon: <I.focus />, keys: `${MOD}+0`, run: resetZoom },
-    { label: s.grid ? 'Hide grid' : 'Show grid', icon: <I.grid />, keys: `${MOD}+'`, run: () => setState({ grid: !s.grid }) },
-    { label: s.theme === 'dark' ? 'Light mode' : 'Dark mode', icon: s.theme === 'dark' ? <I.sun /> : <I.moon />, keys: '⇧+Alt+D', run: () => toggleTheme(s.contextMenu ?? undefined) },
+    { label: 'Fit everything', icon: <I.fit />, keys: keysFor('view.fit'), disabled: !s.elements.length, run: () => zoomToFit() },
+    { label: 'Zoom to 100%', icon: <I.focus />, keys: keysFor('view.zoomReset'), run: resetZoom },
+    { label: s.grid ? 'Hide grid' : 'Show grid', icon: <I.grid />, keys: keysFor('view.grid'), run: () => setState({ grid: !s.grid }) },
+    { label: s.theme === 'dark' ? 'Light mode' : 'Dark mode', icon: s.theme === 'dark' ? <I.sun /> : <I.moon />, keys: keysFor('view.theme'), run: () => toggleTheme(s.contextMenu ?? undefined) },
     SEP,
-    { label: 'Export image…', icon: <I.image />, keys: `${MOD}+⇧+E`, run: () => setState({ dialog: 'export' }) },
+    { label: 'Export image…', icon: <I.image />, keys: keysFor('file.export'), run: () => setState({ dialog: 'export' }) },
   ];
 }
 

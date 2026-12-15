@@ -2,7 +2,7 @@
  * Global keyboard shortcuts and clipboard events (outside text editing).
  */
 import {
-  deleteSelected, duplicateSelected, endEditing, nudgeSelected, reorder, resetView, resetZoom, selectAll, setTool,
+  deleteSelected, duplicateSelected, endEditing, lockElements, nudgeSelected, reorder, resetView, resetZoom, selectAll, setTool,
   startEditing, toggleLockSelected, zoomBy, zoomToFit,
 } from '../core/actions';
 import { getState, redo, setState, undo } from '../core/store';
@@ -11,79 +11,97 @@ import { copySelection, handleCanvasPaste } from '../canvas/appClipboard';
 import { runClearFormatting, runFormatScience, toggleMark } from '../canvas/textCommands';
 import { exportProjectFile, openProjectPicker } from '../persistence/files';
 import { toggleTheme } from './theme';
-
-const TOOL_KEYS: Record<string, Tool> = {
-  v: 'select', '1': 'select', h: 'hand', t: 'text', '2': 'text', r: 'rectangle', '3': 'rectangle', o: 'ellipse', '4': 'ellipse',
-  a: 'arrow', '5': 'arrow', l: 'line', '6': 'line', p: 'draw', '7': 'draw', e: 'eraser', '8': 'eraser',
-};
+import { actionForCombo, comboFromEvent } from './keybindings';
 
 function isFormField(t: EventTarget | null) {
   return t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 }
 
+const tool = (t: Tool) => () => setTool(t);
+
+/** What each rebindable action does (see keybindings.ts for names and default keys). */
+export const COMMANDS: Record<string, () => void> = {
+  'tool.select': tool('select'),
+  'tool.hand': tool('hand'),
+  'tool.text': tool('text'),
+  'tool.rectangle': tool('rectangle'),
+  'tool.ellipse': tool('ellipse'),
+  'tool.arrow': tool('arrow'),
+  'tool.line': tool('line'),
+  'tool.draw': tool('draw'),
+  'tool.eraser': tool('eraser'),
+  'tool.keep': () => setState({ toolLocked: !getState().toolLocked }),
+  'edit.undo': undo,
+  'edit.redo': redo,
+  'edit.selectAll': selectAll,
+  'edit.duplicate': duplicateSelected,
+  'edit.lock': () => {
+    const id = getState().editingId;
+    if (id) {
+      endEditing();
+      lockElements([id]);
+    } else toggleLockSelected();
+  },
+  'edit.forward': () => reorder('forward'),
+  'edit.front': () => reorder('front'),
+  'edit.backward': () => reorder('backward'),
+  'edit.back': () => reorder('back'),
+  'text.bold': () => toggleMark('b'),
+  'text.italic': () => toggleMark('i'),
+  'text.underline': () => toggleMark('u'),
+  'text.strike': () => toggleMark('s'),
+  'text.sub': () => toggleMark('sub'),
+  'text.sup': () => toggleMark('sup'),
+  'text.science': runFormatScience,
+  'text.clear': runClearFormatting,
+  'view.zoomIn': () => zoomBy(1.25),
+  'view.zoomOut': () => zoomBy(0.8),
+  'view.zoomReset': resetZoom,
+  'view.fit': () => zoomToFit(),
+  'view.center': resetView,
+  'view.grid': () => setState({ grid: !getState().grid }),
+  'view.theme': () => toggleTheme(),
+  'view.shortcuts': () => setState({ dialog: 'shortcuts' }),
+  'file.save': exportProjectFile,
+  'file.open': openProjectPicker,
+  'file.export': () => setState({ dialog: 'export' }),
+};
+
 function onKeyDown(e: KeyboardEvent) {
   const s = getState();
-  if (isFormField(e.target) || s.editingId) return; // editor handles its own keys
+  if (isFormField(e.target) || s.editingId) return; // the editor handles its own keys
   if (s.dialog || s.contextMenu) return;
-  const mod = e.ctrlKey || e.metaKey;
-  const k = e.key.toLowerCase();
   const sel = s.selectedIds.length > 0;
   const run = (fn: () => void) => {
     e.preventDefault();
     fn();
   };
 
-  if (mod) {
-    if (k === 'z' && !e.shiftKey) return run(undo);
-    if ((k === 'z' && e.shiftKey) || k === 'y') return run(redo);
-    if (k === 'a') return run(selectAll);
-    if (k === 'l' && e.shiftKey) return run(toggleLockSelected);
-    if (k === 'd') return run(duplicateSelected);
-    if (k === 's') return run(exportProjectFile);
-    if (k === 'o') return run(openProjectPicker);
-    if (k === 'e' && e.shiftKey) return run(() => setState({ dialog: 'export' }));
-    if (e.key === '0') return run(resetZoom);
-    if (e.key === '=' || e.key === '+') return run(() => zoomBy(1.25));
-    if (e.key === '-' || e.key === '_') return run(() => zoomBy(0.8));
-    if (e.key === "'") return run(() => setState({ grid: !s.grid }));
-    if (e.code === 'BracketRight') return run(() => reorder(e.shiftKey ? 'front' : 'forward'));
-    if (e.code === 'BracketLeft') return run(() => reorder(e.shiftKey ? 'back' : 'backward'));
-    // Formatting shortcuts also work on selected text boxes as a whole.
-    if (sel && k === 'b') return run(() => toggleMark('b'));
-    if (sel && k === 'i') return run(() => toggleMark('i'));
-    if (sel && k === 'u') return run(() => toggleMark('u'));
-    if (sel && e.key === '.') return run(() => toggleMark('sup'));
-    if (sel && e.key === ',') return run(() => toggleMark('sub'));
-    if (sel && e.shiftKey && k === 'f') return run(runFormatScience);
-    if (sel && e.key === '\\') return run(runClearFormatting);
-    return;
-  }
-
-  if (e.altKey && e.shiftKey && e.code === 'KeyD') return run(() => toggleTheme());
+  // Fixed keys first.
   if (e.key === 'Escape') {
     return run(() => {
       if (s.caret || sel) setState({ caret: null, selectedIds: [] });
       else if (s.tool !== 'select') setTool('select');
     });
   }
-  // While the click-to-type caret is showing, letters belong to the new text box (handled by the canvas).
-  if (s.caret && e.key.length === 1 && e.key !== ' ') return;
+  // While the click-to-type caret is showing, plain letters belong to the new text box (handled by the canvas).
+  if (s.caret && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) return;
   if (e.key === 'Delete' || e.key === 'Backspace') return sel ? run(deleteSelected) : undefined;
   if (e.key === 'Enter' && s.selectedIds.length === 1) {
     const el = s.elements.find((x) => x.id === s.selectedIds[0]);
     if (el?.type === 'text') return run(() => startEditing(el.id, 'end'));
   }
-  if (e.key.startsWith('Arrow') && sel) {
+  if (e.key.startsWith('Arrow') && sel && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const step = e.shiftKey ? 10 : 1;
     const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
     const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
     return run(() => nudgeSelected(dx / s.viewport.zoom, dy / s.viewport.zoom));
   }
-  if (e.shiftKey && (e.key === '!' || e.code === 'Digit1')) return run(() => zoomToFit());
-  if (e.shiftKey && (e.key === ')' || e.code === 'Digit0')) return run(resetView);
-  if (e.key === '?') return run(() => setState({ dialog: 'shortcuts' }));
-  if (k === 'q') return run(() => setState({ toolLocked: !s.toolLocked }));
-  if (!e.altKey && !e.shiftKey && TOOL_KEYS[k]) return run(() => setTool(TOOL_KEYS[k]));
+
+  const combo = comboFromEvent(e);
+  if (!combo || e.repeat && !combo.startsWith('Mod')) return;
+  const id = actionForCombo(combo, 'canvas');
+  if (id && COMMANDS[id]) run(COMMANDS[id]);
 }
 
 function onCopy(e: ClipboardEvent) {
