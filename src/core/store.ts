@@ -37,6 +37,8 @@ export interface AppState {
   wheelZooms: boolean;
   /** The welcome hint is shown until the first click on the canvas, then never again. */
   hintDismissed: boolean;
+  /** Smart Write: convert handwriting drawn with the Draw tool into text. */
+  smartWrite: boolean;
   /** Click-to-type point (world coordinates). */
   caret: Point | null;
   title: string;
@@ -64,6 +66,7 @@ export const initialState: AppState = {
   grid: true,
   wheelZooms: true,
   hintDismissed: false,
+  smartWrite: false,
   caret: null,
   title: 'Untitled',
   toast: null,

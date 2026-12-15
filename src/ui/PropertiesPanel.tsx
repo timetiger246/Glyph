@@ -2,7 +2,8 @@ import { applyStyle, deleteSelected, duplicateSelected, patchSelected, reorder }
 import { PALETTE, PALETTE_TOKENS, cssColor } from '../core/colors';
 import { isLinear } from '../core/elements';
 import { selectedElements, shallowArrayEq, useApp } from '../core/store';
-import type { GlyphElement, StyleDefaults } from '../core/types';
+import type { FreedrawElement, GlyphElement, StyleDefaults } from '../core/types';
+import { convertStrokes, setSmartWrite } from '../canvas/smartWrite';
 import { MOD } from './Chrome';
 import { I } from './icons';
 
@@ -58,6 +59,7 @@ export function PropertiesPanel() {
   const editing = useApp((s) => !!s.editingId);
   const sel = useApp((s) => selectedElements(s), shallowArrayEq);
   const style = useApp((s) => s.style);
+  const smartWrite = useApp((s) => s.smartWrite);
   const shapes = sel.filter((e) => e.type !== 'text') as Exclude<GlyphElement, { type: 'text' }>[];
   const showShape = SHAPE_TOOLS.has(tool) || shapes.length > 0;
   if (editing || (!showShape && sel.length === 0)) return null;
@@ -169,6 +171,21 @@ export function PropertiesPanel() {
             </section>
           )}
         </>
+      )}
+      {(tool === 'draw' || (shapes.length > 0 && shapes.every((s) => s.type === 'draw'))) && (
+        <section>
+          <h4>Smart Write</h4>
+          <label className="g-toggle">
+            <input type="checkbox" checked={smartWrite} onChange={(e) => void setSmartWrite(e.target.checked)} />
+            <span className="g-toggle-track" />
+            <span>Convert handwriting to text</span>
+          </label>
+          {sel.length > 0 && shapes.length === sel.length && shapes.every((s) => s.type === 'draw') && (
+            <button className="g-secondary sm" onClick={() => void convertStrokes(shapes as FreedrawElement[])}>
+              Convert selection to text
+            </button>
+          )}
+        </section>
       )}
       <section>
         <h4>Opacity</h4>

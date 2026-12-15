@@ -476,6 +476,56 @@ await test('freehand drawing: fast strokes keep every sample, render as smooth i
   eq((await state()).tool, 'draw', 'draw tool stays active');
 });
 
+await test('Smart Write explains when the browser has no handwriting recognition', async () => {
+  const native = await page.evaluate(() => 'createHandwritingRecognizer' in navigator);
+  if (native) return console.log('      (this Chrome has the API; skipping the unsupported case)');
+  await page.keyboard.press('p');
+  await page.click('.g-toggle');
+  await page.waitForSelector('.g-toast');
+  assert((await page.textContent('.g-toast')).includes('Smart Write needs'), 'explains');
+  eq((await state()).smartWrite, false, 'stays off');
+});
+
+await test('Smart Write converts handwriting into text after a pause (recognizer mocked)', async () => {
+  // This machine's Chrome lacks the API, so provide one with the same shape.
+  await page.addInitScript(() => {
+    window.__hwStrokes = 0;
+    window.HandwritingStroke = class { constructor() { this.points = []; } addPoint(p) { this.points.push(p); } };
+    navigator.queryHandwritingRecognizer = async () => ({ textAlternatives: true });
+    navigator.createHandwritingRecognizer = async () => ({
+      startDrawing: () => ({
+        strokes: [],
+        addStroke(s) { this.strokes.push(s); window.__hwStrokes++; },
+        getPrediction: async () => [{ text: 'H2O' }],
+      }),
+    });
+  });
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  await page.keyboard.press('p');
+  await page.click('.g-toggle');
+  eq((await state()).smartWrite, true, 'enabled');
+  // Two strokes, like writing a short word.
+  for (const [x0, y0] of [[400, 400], [460, 400]]) {
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(x0 + i * 4, y0 + Math.sin(i) * 20);
+    await page.mouse.up();
+  }
+  eq((await elements()).map((e) => e.type), ['draw', 'draw'], 'ink first');
+  await page.waitForFunction(() => window.__glyph.getState().elements.some((e) => e.type === 'text'), null, { timeout: 4000 });
+  const els = await elements();
+  eq(els.map((e) => e.type), ['text'], 'ink replaced by text');
+  eq(show(els[0].doc), ['H[2:sub]O'], 'recognised and formatted');
+  eq(els[0].fontFamily, 'hand', 'handwriting font');
+  eq(await page.evaluate(() => window.__hwStrokes), 2, 'both strokes recognised together');
+  await page.keyboard.press(`${MOD}+Z`);
+  eq((await elements()).map((e) => e.type), ['draw', 'draw'], 'undo brings the ink back');
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  eq((await state()).smartWrite, true, 'setting remembered');
+});
+
 await test('eraser removes what it touches', async () => {
   await page.keyboard.press('l');
   await page.mouse.move(300, 300);

@@ -26,6 +26,7 @@ export function loadProjectIntoState(p: Project) {
     style: p.appState.style,
     wheelZooms: s.wheelZooms,
     hintDismissed: s.hintDismissed,
+    smartWrite: s.smartWrite,
   });
   clearHistory();
 }
@@ -39,7 +40,7 @@ export function restoreSession(): boolean {
       const p = parseProject(raw);
       loadProjectIntoState(p);
     }
-    setState({ theme: themePref, wheelZooms: prefs.wheelZooms ?? true, hintDismissed: !!prefs.hintDismissed });
+    setState({ theme: themePref, wheelZooms: prefs.wheelZooms ?? true, hintDismissed: !!prefs.hintDismissed, smartWrite: !!prefs.smartWrite });
     return !!raw;
   } catch (err) {
     console.error('Glyph: could not restore session', err);
@@ -68,7 +69,7 @@ export function saveNow() {
 
 function savePrefs(s: AppState) {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ theme: s.theme, wheelZooms: s.wheelZooms, hintDismissed: s.hintDismissed }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ theme: s.theme, wheelZooms: s.wheelZooms, hintDismissed: s.hintDismissed, smartWrite: s.smartWrite }));
   } catch {
     /* ignore */
   }
@@ -76,11 +77,11 @@ function savePrefs(s: AppState) {
 
 /** Starts autosaving; returns an unsubscribe function. */
 export function startAutosave(): () => void {
-  let prefs = { theme: getState().theme, wheelZooms: getState().wheelZooms, hintDismissed: getState().hintDismissed };
+  let prefs = { theme: getState().theme, wheelZooms: getState().wheelZooms, hintDismissed: getState().hintDismissed, smartWrite: getState().smartWrite };
   const unsub = subscribe(() => {
     const s = getState();
-    if (s.theme !== prefs.theme || s.wheelZooms !== prefs.wheelZooms || s.hintDismissed !== prefs.hintDismissed) {
-      prefs = { theme: s.theme, wheelZooms: s.wheelZooms, hintDismissed: s.hintDismissed };
+    if (s.theme !== prefs.theme || s.wheelZooms !== prefs.wheelZooms || s.hintDismissed !== prefs.hintDismissed || s.smartWrite !== prefs.smartWrite) {
+      prefs = { theme: s.theme, wheelZooms: s.wheelZooms, hintDismissed: s.hintDismissed, smartWrite: s.smartWrite };
       savePrefs(s);
     }
     if (

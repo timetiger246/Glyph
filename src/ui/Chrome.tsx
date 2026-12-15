@@ -7,6 +7,7 @@ import { resetView, resetZoom, setTool, zoomBy, zoomToFit } from '../core/action
 import { canRedo, canUndo, getState, redo, resetState, setState, undo, useApp, clearHistory, snapshot, pushHistory } from '../core/store';
 import type { Tool } from '../core/types';
 import { exportProjectFile, openProjectPicker } from '../persistence/files';
+import { setSmartWrite } from '../canvas/smartWrite';
 import { I } from './icons';
 import { LogoMark } from './Logo';
 
@@ -92,6 +93,7 @@ function TitleInput() {
 function MainMenu({ onClose }: { onClose: () => void }) {
   const grid = useApp((s) => s.grid);
   const wheelZooms = useApp((s) => s.wheelZooms);
+  const smartWrite = useApp((s) => s.smartWrite);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -135,6 +137,7 @@ function MainMenu({ onClose }: { onClose: () => void }) {
       <div className="g-menu-sep" />
       {item(<I.grid />, grid ? 'Hide grid' : 'Show grid', () => setState({ grid: !grid }), `${MOD}+'`)}
       {item(<I.mouse />, wheelZooms ? 'Mouse wheel: zoom' : 'Mouse wheel: scroll', () => setState({ wheelZooms: !wheelZooms }))}
+      {item(<I.draw />, smartWrite ? 'Smart Write: on' : 'Smart Write: off', () => void setSmartWrite(!smartWrite))}
       {item(<I.keyboard />, 'Keyboard shortcuts', () => setState({ dialog: 'shortcuts' }), '?')}
     </div>
   );

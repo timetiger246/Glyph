@@ -13,6 +13,7 @@ import {
 import type { GlyphElement, Point, Viewport } from '../core/types';
 import { docFromText } from '../richtext/model';
 import { setPointerWorld } from './appClipboard';
+import { holdConversion, queueStroke } from './smartWrite';
 import { ElementView } from './ElementView';
 import { SelectionOverlay } from './SelectionOverlay';
 import { groupScale, moveElement, resizeElement, rotateElement, scaleElement, type Handle } from './transform';
@@ -250,6 +251,7 @@ export function Canvas() {
           return;
         }
         case 'draw': {
+          holdConversion();
           const before = snapshot();
           const el = createFreedraw(p, s.style);
           const first = e.pointerType === 'pen' ? { ...p, p: e.pressure || 0.5 } : p;
@@ -464,6 +466,7 @@ export function Canvas() {
           const pts = d.points.length > 8 ? simplify(d.points, 0.15 / zoom) : d.points;
           updateElementsSilently((els) => els.map((el) => (el.id === d.id && el.type === 'draw' ? withWorldPoints(el, pts) : el)));
           pushHistory(d.before);
+          queueStroke(d.id);
           break;
         }
         case 'erase': {
