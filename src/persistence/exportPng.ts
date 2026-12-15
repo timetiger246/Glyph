@@ -9,7 +9,7 @@
 import { cssColor, paletteCssVars, resolveColor, type Theme } from '../core/colors';
 import { commonBounds } from '../core/geometry';
 import { HIGHLIGHT_ALPHA, dashArray, shapePaths } from '../core/shapes';
-import type { GlyphElement, TextElement } from '../core/types';
+import type { GlyphElement, Paper, TextElement } from '../core/types';
 import { renderDoc } from '../richtext/dom';
 import { FONT_CLASS } from '../canvas/ElementView';
 
@@ -20,6 +20,8 @@ export interface ExportOptions {
   background: boolean;
   theme: Theme;
   padding?: number;
+  /** Draw the board's paper (lines, dots…) behind the content. Needs `background`. */
+  paper?: Paper | null;
 }
 
 function paintText(ctx: CanvasRenderingContext2D, el: TextElement, theme: Theme) {
@@ -120,6 +122,49 @@ function paintShape(ctx: CanvasRenderingContext2D, el: Exclude<GlyphElement, Tex
   for (const d of paths.extras) ctx.stroke(new Path2D(d));
 }
 
+const PAPER_INK: Record<Theme, { dot: string; rule: string; strong: string; margin: string }> = {
+  light: { dot: 'rgba(40,40,52,0.3)', rule: 'rgba(60,90,140,0.16)', strong: 'rgba(60,90,140,0.24)', margin: 'rgba(217,54,62,0.45)' },
+  dark: { dot: 'rgba(230,230,240,0.16)', rule: 'rgba(160,190,240,0.1)', strong: 'rgba(160,190,240,0.2)', margin: 'rgba(255,110,110,0.38)' },
+};
+
+/** Paints paper in world units over the box, matching the on-screen spacing at 100% zoom. */
+function paintPaper(ctx: CanvasRenderingContext2D, paper: Paper, box: { x: number; y: number; width: number; height: number }, theme: Theme, scale: number) {
+  const ink = PAPER_INK[theme];
+  const x0 = box.x, y0 = box.y, x1 = box.x + box.width, y1 = box.y + box.height;
+  const hair = 1 / scale;
+  const rows = (step: number, color: string) => {
+    ctx.fillStyle = color;
+    for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) ctx.fillRect(x0, y, x1 - x0, Math.max(hair, 1));
+  };
+  const cols = (step: number, color: string) => {
+    ctx.fillStyle = color;
+    for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) ctx.fillRect(x, y0, Math.max(hair, 1), y1 - y0);
+  };
+  ctx.save();
+  if (paper === 'dots') {
+    ctx.fillStyle = ink.dot;
+    for (let x = Math.ceil(x0 / 24) * 24; x <= x1; x += 24)
+      for (let y = Math.ceil(y0 / 24) * 24; y <= y1; y += 24) {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+  } else if (paper === 'graph') {
+    rows(20, ink.rule);
+    cols(20, ink.rule);
+    rows(100, ink.strong);
+    cols(100, ink.strong);
+  } else {
+    rows(32, ink.rule);
+    if (paper === 'cornell') {
+      ctx.fillStyle = ink.margin;
+      if (x0 <= 0 && x1 >= 0) ctx.fillRect(-0.75, y0, 1.5, y1 - y0);
+      if (y0 <= 0 && y1 >= 0) ctx.fillRect(x0, -0.75, x1 - x0, 1.5);
+    }
+  }
+  ctx.restore();
+}
+
 export async function renderElementsToCanvas(els: GlyphElement[], opts: ExportOptions): Promise<HTMLCanvasElement> {
   await document.fonts?.ready;
   const pad = opts.padding ?? 32;
@@ -140,6 +185,7 @@ export async function renderElementsToCanvas(els: GlyphElement[], opts: ExportOp
     ctx.fillRect(0, 0, w, h);
   }
   ctx.translate(-b.x + pad + extra, -b.y + pad + extra);
+  if (opts.background && opts.paper) paintPaper(ctx, opts.paper, { x: b.x - pad - extra, y: b.y - pad - extra, width: w, height: h }, opts.theme, scale);
   for (const el of els) {
     ctx.save();
     ctx.globalAlpha = el.opacity;

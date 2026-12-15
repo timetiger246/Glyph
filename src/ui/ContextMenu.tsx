@@ -128,7 +128,7 @@ function boardItems(): Item[] {
     { label: 'Zoom to 100%', icon: <I.focus />, keys: keysFor('view.zoomReset'), run: resetZoom },
     { label: s.grid ? 'Hide paper' : 'Show paper', icon: <I.grid />, keys: keysFor('view.grid'), run: () => setState({ grid: !s.grid }) },
     SEP,
-    { label: 'Export image…', icon: <I.image />, keys: keysFor('file.export'), run: () => setState({ dialog: 'export' }) },
+    { label: 'Export PNG or PDF…', icon: <I.image />, keys: keysFor('file.export'), run: () => setState({ dialog: 'export' }) },
   ];
 }
 

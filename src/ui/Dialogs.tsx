@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Theme } from '../core/colors';
 import { getState, selectedElements, setState, toast, useApp } from '../core/store';
-import { canvasToBlob, renderElementsToCanvas } from '../persistence/exportPng';
+import { BACKGROUND, canvasToBlob, renderElementsToCanvas } from '../persistence/exportPng';
+import { buildPdf, layoutPages, type PageSize } from '../persistence/exportPdf';
 import { downloadBlob, safeFileName } from '../persistence/files';
 import { MOD, PaperPicker } from './Chrome';
 import { I } from './icons';
@@ -45,6 +46,13 @@ export function ExportDialog() {
   const [background, setBackground] = useState(true);
   const [theme, setTheme] = useState<Theme>(appTheme);
   const [scale, setScale] = useState(2);
+  const [format, setFormat] = useState<'png' | 'pdf'>('png');
+  const [pageSize, setPageSize] = useState<PageSize>('a4');
+  const boardPaper = useApp((s) => (s.grid ? s.paper : null));
+  const [withPaper, setWithPaper] = useState(boardPaper === 'lined' || boardPaper === 'graph' || boardPaper === 'cornell');
+  const paper = withPaper ? boardPaper : null;
+  // PDF pages are always filled (JPEG has no transparency).
+  const bg = format === 'pdf' || background;
   const [busy, setBusy] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const close = () => setState({ dialog: null });
@@ -58,7 +66,7 @@ export function ExportDialog() {
     let cancelled = false;
     const els = elements();
     if (!els.length) return;
-    void renderElementsToCanvas(els, { scale: 1, background, theme }).then((c) => {
+    void renderElementsToCanvas(els, { scale: 1, background: bg, theme, paper }).then((c) => {
       if (cancelled || !previewRef.current) return;
       previewRef.current.replaceChildren(c);
     });
@@ -66,14 +74,22 @@ export function ExportDialog() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onlySelected, background, theme]);
+  }, [onlySelected, bg, theme, paper]);
 
   const run = async (mode: 'download' | 'copy') => {
     const els = elements();
     if (!els.length) return toast('Nothing to export yet');
     setBusy(true);
     try {
-      const canvas = await renderElementsToCanvas(els, { scale, background, theme });
+      const canvas = await renderElementsToCanvas(els, { scale, background: bg, theme, paper });
+      if (format === 'pdf') {
+        // 96 CSS px = 72 pt, so pixels per point is scale × 4/3.
+        const pdf = buildPdf(layoutPages(canvas, pageSize, BACKGROUND[theme], (scale * 4) / 3), getState().title);
+        downloadBlob(pdf, safeFileName(getState().title, 'pdf'));
+        toast('PDF exported');
+        close();
+        return;
+      }
       const blob = await canvasToBlob(canvas);
       if (mode === 'download') {
         downloadBlob(blob, safeFileName(getState().title, 'png'));
@@ -93,7 +109,7 @@ export function ExportDialog() {
 
   const empty = getState().elements.length === 0;
   return (
-    <Modal title="Export image" onClose={close} wide>
+    <Modal title="Export" onClose={close} wide>
       <div className="g-export">
         <div className={`g-export-preview ${theme}${background ? '' : ' checker'}`} ref={previewRef}>
           {empty && <p className="g-muted">The canvas is empty.</p>}
@@ -104,9 +120,38 @@ export function ExportDialog() {
               <input type="checkbox" checked={onlySelected} onChange={(e) => setOnlySelected(e.target.checked)} /> Only selected
             </label>
           )}
-          <label className="g-check">
-            <input type="checkbox" checked={background} onChange={(e) => setBackground(e.target.checked)} /> Background
-          </label>
+          <div className="g-field">
+            <span>Format</span>
+            <div className="g-seg" role="radiogroup" aria-label="Format">
+              {(['png', 'pdf'] as const).map((f) => (
+                <button key={f} className={`g-btn sm text${format === f ? ' on' : ''}`} onClick={() => setFormat(f)} role="radio" aria-checked={format === f}>
+                  {f === 'png' ? 'Image (PNG)' : 'PDF'}
+                </button>
+              ))}
+            </div>
+          </div>
+          {format === 'pdf' && (
+            <div className="g-field">
+              <span>Page</span>
+              <div className="g-seg" role="radiogroup" aria-label="Page size">
+                {([['a4', 'A4'], ['letter', 'Letter'], ['fit', 'Fit content']] as const).map(([v, l]) => (
+                  <button key={v} className={`g-btn sm text${pageSize === v ? ' on' : ''}`} onClick={() => setPageSize(v)} role="radio" aria-checked={pageSize === v}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {format === 'png' && (
+            <label className="g-check">
+              <input type="checkbox" checked={background} onChange={(e) => setBackground(e.target.checked)} /> Background
+            </label>
+          )}
+          {boardPaper && bg && (
+            <label className="g-check">
+              <input type="checkbox" checked={withPaper} onChange={(e) => setWithPaper(e.target.checked)} /> Include paper ({boardPaper})
+            </label>
+          )}
           <div className="g-field">
             <span>Theme</span>
             <div className="g-seg">
@@ -129,11 +174,13 @@ export function ExportDialog() {
           </div>
           <div className="g-export-actions">
             <button className="g-primary" disabled={busy || empty} onClick={() => run('download')}>
-              <I.download /> Download PNG
+              <I.download /> Download {format === 'pdf' ? 'PDF' : 'PNG'}
             </button>
-            <button className="g-secondary" disabled={busy || empty} onClick={() => run('copy')}>
-              <I.copy /> Copy
-            </button>
+            {format === 'png' && (
+              <button className="g-secondary" disabled={busy || empty} onClick={() => run('copy')}>
+                <I.copy /> Copy
+              </button>
+            )}
           </div>
         </div>
       </div>

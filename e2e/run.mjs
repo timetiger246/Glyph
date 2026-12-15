@@ -582,7 +582,7 @@ await test('right-click shows Glypha’s own menu for the board, a selection and
   await page.mouse.click(700, 500, { button: 'right' });
   await page.waitForSelector('.g-cmenu');
   const board = await menuItems();
-  for (const l of ['Paste', 'Select all', 'Fit everything', 'Hide paper', 'Export image…']) assert(board.includes(l), `board menu has ${l}`);
+  for (const l of ['Paste', 'Select all', 'Fit everything', 'Hide paper', 'Export PNG or PDF…']) assert(board.includes(l), `board menu has ${l}`);
   await page.keyboard.press('Escape');
   eq(await page.$('.g-cmenu'), null, 'Escape closes');
   // An object: right-click selects it and offers object actions.
@@ -936,6 +936,39 @@ await test('PNG export renders text and shapes', async () => {
   const { width, height } = { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
   assert(width > 400 && height > 200, `reasonable size ${width}x${height}`);
   await (await import('node:fs/promises')).writeFile(join(out, 'export.png'), buf);
+});
+
+await test('PDF export: A4 pages with the paper, long boards continue onto more pages', async () => {
+  await page.evaluate(() => window.__glyph.setState({ grid: true, paper: 'lined' }));
+  await setClipboard(GOOGLE_DOCS, 'x');
+  await page.keyboard.press(`${MOD}+V`);
+  await page.keyboard.press('r');
+  await page.mouse.move(100, 500); await page.mouse.down(); await page.mouse.move(300, 600, { steps: 3 }); await page.mouse.up();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press(`${MOD}+Shift+E`);
+  await page.click('.g-modal [role=radio]:has-text("PDF")');
+  assert(await page.isChecked('.g-modal .g-check:has-text("Include paper") input'), 'lined paper included by default');
+  eq(await page.locator('.g-modal button:has-text("Copy")').count(), 0, 'no copy for PDF');
+  const fs = await import('node:fs/promises');
+  const grab = async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('text=Download PDF')]);
+    eq(download.suggestedFilename().endsWith('.pdf'), true, 'pdf name');
+    return (await fs.readFile(await download.path())).toString('latin1');
+  };
+  const pdf = await grab();
+  assert(pdf.startsWith('%PDF-1.4') && pdf.trimEnd().endsWith('%%EOF'), 'is a PDF');
+  assert(pdf.includes('/MediaBox [0 0 595.28 841.89]'), 'A4 page');
+  await fs.writeFile(join(out, 'export.pdf'), pdf, 'latin1');
+  // A board taller than a page spills onto a second page.
+  await page.evaluate(() => {
+    const s = window.__glyph.getState();
+    const far = { ...s.elements.find((e) => e.type === 'rectangle'), id: 'far', y: 3000 };
+    window.__glyph.setState({ elements: [...s.elements, far] });
+  });
+  await page.keyboard.press(`${MOD}+Shift+E`);
+  await page.click('.g-modal [role=radio]:has-text("PDF")');
+  const long = await grab();
+  assert(/\/Count ([2-9]|\d\d)/.test(long), `several pages (${/\/Count \d+/.exec(long)})`);
 });
 
 await test('dark mode toggles and text stays readable', async () => {

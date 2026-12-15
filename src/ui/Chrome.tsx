@@ -182,7 +182,7 @@ function MainMenu({ onClose }: { onClose: () => void }) {
       })}
       {item(<I.upload />, 'Open project…', openProjectPicker, `${MOD}+O`)}
       {item(<I.download />, 'Save project file', exportProjectFile, `${MOD}+S`)}
-      {item(<I.image />, 'Export image…', () => setState({ dialog: 'export' }), `${MOD}+⇧+E`)}
+      {item(<I.image />, 'Export PNG or PDF…', () => setState({ dialog: 'export' }), `${MOD}+⇧+E`)}
       <div className="g-menu-sep" />
       <div className="g-menu-label">Paper</div>
       <PaperPicker />
