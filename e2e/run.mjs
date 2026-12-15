@@ -52,6 +52,7 @@ let passed = 0;
 const failures = [];
 
 async function test(name, fn) {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   try {
     await fresh();
     await fn();
@@ -476,14 +477,49 @@ await test('freehand drawing: fast strokes keep every sample, render as smooth i
   eq((await state()).tool, 'draw', 'draw tool stays active');
 });
 
-await test('Smart Write explains when the browser has no handwriting recognition', async () => {
+await test('Smart Write reads real handwriting with the on-device model', async () => {
+  if (process.env.SKIP_MODEL) return console.log('      (SKIP_MODEL set; skipping the model download)');
   const native = await page.evaluate(() => 'createHandwritingRecognizer' in navigator);
-  if (native) return console.log('      (this Chrome has the API; skipping the unsupported case)');
+  if (native) return console.log('      (this Chrome has the built-in API; the on-device model is not used)');
   await page.keyboard.press('p');
   await page.click('.g-toggle');
-  await page.waitForSelector('.g-toast');
-  assert((await page.textContent('.g-toast')).includes('Smart Write needs'), 'explains');
-  eq((await state()).smartWrite, false, 'stays off');
+  eq((await state()).smartWrite, true, 'enabled without a built-in recognizer');
+  // Block capitals "HELLO", one stroke per pen-down, wobbly like a real hand.
+  const W = 40, H = 64, X = 300, Y = 360, GAP = 58;
+  const letters = [
+    [[[0, 0], [0, H]], [[W, 0], [W, H]], [[0, H / 2], [W, H / 2]]],
+    [[[W, 0], [0, 0], [0, H], [W, H]], [[0, H / 2], [W * 0.8, H / 2]]],
+    [[[0, 0], [0, H], [W, H]]],
+    [[[0, 0], [0, H], [W, H]]],
+    [Array.from({ length: 25 }, (_, i) => [W / 2 + (W / 2) * Math.sin((i / 24) * Math.PI * 2), H / 2 - (H / 2) * Math.cos((i / 24) * Math.PI * 2)])],
+  ];
+  let seed = 1;
+  const jitter = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280 - 0.5) * 2;
+  for (const [li, strokes] of letters.entries()) {
+    for (const stroke of strokes) {
+      const pts = [];
+      for (let k = 0; k < stroke.length - 1; k++) {
+        const [ax, ay] = stroke[k], [bx, by] = stroke[k + 1];
+        const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / 6));
+        for (let j = 0; j < n; j++) pts.push([ax + ((bx - ax) * j) / n, ay + ((by - ay) * j) / n]);
+      }
+      pts.push(stroke.at(-1));
+      const ox = X + li * GAP;
+      await page.mouse.move(ox + pts[0][0], Y + pts[0][1]);
+      await page.mouse.down();
+      for (const [px, py] of pts.slice(1)) await page.mouse.move(ox + px + jitter(), Y + py + jitter());
+      await page.mouse.up();
+    }
+  }
+  await page.screenshot({ path: join(out, 'smartwrite-ink.png') });
+  const t0 = Date.now();
+  await page.waitForFunction(() => window.__glyph.getState().elements.some((e) => e.type === 'text'), null, { timeout: 240000 });
+  const els = await elements();
+  const text = els.find((e) => e.type === 'text').doc.paragraphs.map((p) => p.runs.map((r) => r.text).join('')).join('\n');
+  console.log(`      (read "${text}" in ${((Date.now() - t0) / 1000).toFixed(1)}s including model download)`);
+  eq(els.map((e) => e.type), ['text'], 'ink replaced by text');
+  eq(text.toUpperCase().replace(/[^A-Z]/g, ''), 'HELLO', 'recognised');
+  await page.screenshot({ path: join(out, 'smartwrite-text.png') });
 });
 
 await test('Smart Write converts handwriting into text after a pause (recognizer mocked)', async () => {

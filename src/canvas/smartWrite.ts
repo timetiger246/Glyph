@@ -16,6 +16,7 @@ import { getState, pushHistory, setState, snapshot, toast } from '../core/store'
 import type { FreedrawElement } from '../core/types';
 import { docFromText } from '../richtext/model';
 import { formatScience } from '../richtext/science';
+import { isLocalRecognizerSupported, recognizeLocally, warmUpLocalRecognizer } from './localRecognizer';
 
 // Minimal typings for the (non-standard, Chromium-only) API.
 interface HWStroke {
@@ -41,7 +42,7 @@ const LANG = () => [(navigator.language || 'en').split('-')[0] || 'en'];
 
 let supportCache: Promise<boolean> | null = null;
 
-export function isSmartWriteSupported(): Promise<boolean> {
+function isNativeSupported(): Promise<boolean> {
   supportCache ??= (async () => {
     const n = nav();
     if (!n.createHandwritingRecognizer || typeof HandwritingStroke === 'undefined') return false;
@@ -100,17 +101,14 @@ export async function convertPending() {
   await convertStrokes(strokes);
 }
 
-/** Recognises strokes and replaces them with a text box. Returns the recognised text. */
-export async function convertStrokes(strokes: FreedrawElement[]): Promise<string | null> {
-  if (!(await isSmartWriteSupported())) {
-    toast('Smart Write isn’t available in this browser.');
-    return null;
-  }
+/** Smart Write works with the browser's recognizer when present, otherwise Glyph's own on-device model. */
+export async function isSmartWriteSupported(): Promise<boolean> {
+  return (await isNativeSupported()) || isLocalRecognizerSupported();
+}
+
+async function recognizeNatively(strokes: FreedrawElement[]): Promise<string | null> {
   const rec = await getRecognizer();
-  if (!rec) {
-    toast('Handwriting recognition couldn’t start in this browser.');
-    return null;
-  }
+  if (!rec) return null;
   const drawing = rec.startDrawing({ recognitionType: 'text', inputType: 'mouse', alternatives: 1 });
   let t = 0;
   for (const s of strokes) {
@@ -119,12 +117,27 @@ export async function convertStrokes(strokes: FreedrawElement[]): Promise<string
     drawing.addStroke(stroke);
     t += 120; // pen-up gap between strokes
   }
-  let text = '';
   try {
     const predictions = await drawing.getPrediction();
-    text = predictions?.[0]?.text?.trim() ?? '';
+    return predictions?.[0]?.text?.trim() || null;
   } catch {
-    text = '';
+    return null;
+  }
+}
+
+let busy = false;
+
+/** Recognises strokes and replaces them with a text box. Returns the recognised text. */
+export async function convertStrokes(strokes: FreedrawElement[]): Promise<string | null> {
+  if (busy) return null;
+  busy = true;
+  setState({ smartWriteBusy: true });
+  let text: string | null = null;
+  try {
+    text = (await isNativeSupported()) ? await recognizeNatively(strokes) : await recognizeLocally(strokes);
+  } finally {
+    busy = false;
+    setState({ smartWriteBusy: false });
   }
   if (!text) {
     toast('Couldn’t read that writing. Your ink is kept.');
@@ -161,10 +174,12 @@ export async function setSmartWrite(on: boolean) {
     return;
   }
   if (!(await isSmartWriteSupported())) {
-    toast('Smart Write needs built-in handwriting recognition, which this browser doesn’t have yet (Chrome on ChromeOS supports it).', 5000);
+    toast('Smart Write isn’t supported in this browser.', 5000);
     setState({ smartWrite: false });
     return;
   }
   setState({ smartWrite: true });
   toast('Smart Write is on: write with the Draw tool and pause to convert.');
+  // Fetch the on-device model now so the first conversion is quick.
+  if (!(await isNativeSupported())) void warmUpLocalRecognizer();
 }

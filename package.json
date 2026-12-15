@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@fontsource/patrick-hand": "^5.3.1",
+    "@huggingface/transformers": "^4.3.2",
     "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
