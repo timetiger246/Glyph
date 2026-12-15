@@ -993,6 +993,7 @@ kbd {
   transition: background-color 0.12s, transform 0.08s;
 }
 .g-primary {
+  white-space: nowrap;
   flex: 1;
   background: var(--accent);
   color: var(--accent-contrast);

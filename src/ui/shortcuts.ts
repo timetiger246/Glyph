@@ -24,7 +24,7 @@ function isFormField(t: EventTarget | null) {
 function onKeyDown(e: KeyboardEvent) {
   const s = getState();
   if (isFormField(e.target) || s.editingId) return; // editor handles its own keys
-  if (s.dialog) return;
+  if (s.dialog || s.contextMenu) return;
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
   const sel = s.selectedIds.length > 0;

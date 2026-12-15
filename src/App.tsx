@@ -13,6 +13,15 @@ export function App() {
   const theme = useApp((s) => s.theme);
   useEffect(() => installShortcuts(), []);
   useEffect(() => {
+    // Glyph's bars and panels aren't web content: no browser menu there (inputs keep theirs).
+    const onMenu = (e: MouseEvent) => {
+      const t = e.target as Element;
+      if (t.closest('.g-ui') && !t.closest('input, textarea, [contenteditable="true"]')) e.preventDefault();
+    };
+    document.addEventListener('contextmenu', onMenu);
+    return () => document.removeEventListener('contextmenu', onMenu);
+  }, []);
+  useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
   return (

@@ -606,6 +606,13 @@ await test('right-click shows Glyph’s own menu for the board, a selection and 
   await clickMenu('Paste');
   await page.waitForFunction(() => window.__glyph.getState().elements.length === 2, null, { timeout: 3000 }).catch(() => {});
   eq((await elements()).length, 2, 'pasted from the menu');
+  const pasted = await page.evaluate(() => {
+    const s = window.__glyph.getState();
+    const e = s.elements[1];
+    const v = s.viewport;
+    return { x: (e.x + e.width / 2) * v.zoom + v.x, y: (e.y + e.height / 2) * v.zoom + v.y };
+  });
+  assert(Math.abs(pasted.x - 900) < 4 && Math.abs(pasted.y - 600) < 4, `pasted where I right-clicked (${pasted.x}, ${pasted.y})`);
   // Text being edited gets text commands.
   await page.mouse.click(900, 250);
   await page.keyboard.type('H2O');
@@ -654,6 +661,11 @@ await test('locked objects can’t be selected, moved, erased or deleted until u
   await page.mouse.up();
   eq((await elements()).length, 1, 'not erased');
   await page.keyboard.press('v');
+  // Clicking or double-clicking it doesn't start a new text box on top.
+  await page.mouse.dblclick(500, 350);
+  await page.mouse.click(500, 350);
+  await page.keyboard.type('x');
+  eq((await elements()).length, 1, 'no text box over a locked object');
   // Survives reload.
   await page.reload();
   await page.waitForSelector('.g-canvas');

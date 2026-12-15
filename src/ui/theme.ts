@@ -14,20 +14,41 @@ export function applyThemeToDocument(theme: Theme) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#131316' : '#fafaf9');
 }
 
-type DocWithVT = Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
+type VT = { ready: Promise<void>; finished: Promise<void>; skipTransition(): void };
+type DocWithVT = Document & { startViewTransition?: (cb: () => void) => VT };
+
+let running: VT | null = null;
+/** A switch requested while the reveal plays; applied (without animation) when it ends. */
+let queued: Theme | null = null;
 
 export function setTheme(theme: Theme, from?: { x: number; y: number }) {
-  if (getState().theme === theme) return;
+  if ((running ? queued ?? getState().theme : getState().theme) === theme) return;
   const doc = document as DocWithVT;
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const swap = () => {
     flushSync(() => setState({ theme }));
     applyThemeToDocument(theme);
   };
+  // A second switch while the reveal is still playing: finish the first one
+  // and swap straight away rather than stacking transitions.
+  if (running) {
+    queued = theme;
+    return;
+  }
   if (!doc.startViewTransition || reduced) return swap();
   const root = document.documentElement;
   root.classList.add('theme-switching');
   const vt = doc.startViewTransition(swap);
+  running = vt;
+  vt.finished.catch(() => {}).finally(() => {
+    if (running === vt) running = null;
+    const next = queued;
+    queued = null;
+    if (next && next !== getState().theme) {
+      flushSync(() => setState({ theme: next }));
+      applyThemeToDocument(next);
+    }
+  });
   const x = from?.x ?? window.innerWidth - 60;
   const y = from?.y ?? 34;
   const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
@@ -43,5 +64,6 @@ export function setTheme(theme: Theme, from?: { x: number; y: number }) {
 }
 
 export function toggleTheme(from?: { x: number; y: number }) {
-  setTheme(getState().theme === 'dark' ? 'light' : 'dark', from);
+  const current = queued ?? getState().theme;
+  setTheme(current === 'dark' ? 'light' : 'dark', from);
 }

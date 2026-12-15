@@ -440,7 +440,10 @@ export function Canvas() {
       switch (d.kind) {
         case 'click-empty': {
           // A plain click on empty canvas: remember where, so typing starts a text box there.
-          if (!moved && !d.additive) setState({ caret: d.origin, selectedIds: [] });
+          if (!moved && !d.additive) {
+            const onLocked = hitElement(d.origin, getState().viewport.zoom, getState().elements, true)?.locked;
+            setState({ caret: onLocked ? null : d.origin, selectedIds: [] });
+          }
           break;
         }
         case 'marquee':
@@ -507,6 +510,7 @@ export function Canvas() {
       const s = getState();
       if (s.tool !== 'select' && s.tool !== 'text') return;
       const p = toWorld(e);
+      if (hitElement(p, s.viewport.zoom, s.elements, true)?.locked) return;
       const hit = hitElement(p, s.viewport.zoom);
       if (hit?.type === 'text') startEditing(hit.id, { clientX: e.clientX, clientY: e.clientY });
       else if (!hit || hit.type === 'rectangle' || hit.type === 'ellipse') createTextAt(p);
@@ -524,13 +528,13 @@ export function Canvas() {
       const p = toWorld(e);
       setPointerWorld(p);
       if (s.editingId && target.closest('.g-text.editing')) {
-        setState({ contextMenu: { x: e.clientX - r.left, y: e.clientY - r.top, text: true } });
+        setState({ contextMenu: { x: e.clientX - r.left, y: e.clientY - r.top, world: p, text: true } });
         return;
       }
       if (s.editingId) endEditing();
       const hit = hitElement(p, s.viewport.zoom, getState().elements, true);
       if (hit?.locked) {
-        setState({ selectedIds: [], caret: null, contextMenu: { x: e.clientX - r.left, y: e.clientY - r.top, lockedId: hit.id } });
+        setState({ selectedIds: [], caret: null, contextMenu: { x: e.clientX - r.left, y: e.clientY - r.top, world: p, lockedId: hit.id } });
         return;
       }
       const cur = getState().selectedIds;
@@ -538,7 +542,7 @@ export function Canvas() {
       const inSelection = selBounds && p.x >= selBounds.x && p.y >= selBounds.y && p.x <= selBounds.x + selBounds.width && p.y <= selBounds.y + selBounds.height;
       if (hit && !cur.includes(hit.id) && !inSelection) select([hit.id]);
       else if (!hit && !inSelection) setState({ selectedIds: [], caret: null });
-      setState({ contextMenu: { x: e.clientX - r.left, y: e.clientY - r.top } });
+      setState({ contextMenu: { x: e.clientX - r.left, y: e.clientY - r.top, world: p } });
     };
 
     node.addEventListener('pointerdown', onPointerDown);
@@ -617,7 +621,7 @@ export function Canvas() {
     const isTyping = (t: EventTarget | null) =>
       t instanceof HTMLElement && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || getState().editingId) return;
+      if (isTyping(e.target) || getState().editingId || getState().contextMenu) return;
       if (e.code === 'Space' && !e.repeat) {
         e.preventDefault();
         spaceRef.current = true;

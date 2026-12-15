@@ -4,11 +4,11 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
-  duplicateSelected, lockElements, reorder, resetZoom, selectAll, startEditing, unlockAll, unlockElements, zoomToFit, deleteSelected,
+  duplicateSelected, endEditing, lockElements, reorder, resetZoom, selectAll, startEditing, unlockAll, unlockElements, zoomToFit, deleteSelected,
 } from '../core/actions';
 import { getState, selectedElements, setState, useApp } from '../core/store';
 import type { FreedrawElement } from '../core/types';
-import { copySelectionToClipboard, pasteFromClipboard } from '../canvas/appClipboard';
+import { copySelectionToClipboard, pasteFromClipboard, setPointerWorld } from '../canvas/appClipboard';
 import { convertStrokes } from '../canvas/smartWrite';
 import { runClearFormatting, runFormatScience, toggleMark } from '../canvas/textCommands';
 import { MOD } from './Chrome';
@@ -23,6 +23,15 @@ const SEP: Item = { sep: true };
 
 function close() {
   setState({ contextMenu: null });
+}
+
+/** Paste where the menu was opened, not where the pointer ends up. */
+function pasteHere() {
+  const at = getState().contextMenu?.world;
+  return () => {
+    if (at) setPointerWorld(at);
+    void pasteFromClipboard();
+  };
 }
 
 /** Paste into the text box being edited, keeping its own rich-paste handling. */
@@ -56,6 +65,18 @@ function textItems(): Item[] {
     { label: 'Superscript', keys: `${MOD}+.`, icon: <span className="g-cm-glyph">x<sup>2</sup></span>, run: () => toggleMark('sup') },
     { label: 'Format as science', icon: <I.flask />, keys: `${MOD}+⇧+F`, run: runFormatScience },
     { label: 'Clear formatting', icon: <I.eraseFormat />, keys: `${MOD}+\\`, run: runClearFormatting },
+    SEP,
+    {
+      label: 'Lock text box',
+      icon: <I.lock />,
+      keys: `${MOD}+⇧+L`,
+      run: () => {
+        const id = getState().editingId;
+        if (!id) return;
+        endEditing();
+        lockElements([id]);
+      },
+    },
   ];
 }
 
@@ -74,7 +95,7 @@ function selectionItems(): Item[] {
   return [
     { label: 'Cut', icon: <I.scissors />, keys: `${MOD}+X`, run: () => void copySelectionToClipboard(true) },
     { label: 'Copy', icon: <I.copy />, keys: `${MOD}+C`, run: () => void copySelectionToClipboard() },
-    { label: 'Paste', icon: <I.clipboard />, keys: `${MOD}+V`, run: () => void pasteFromClipboard() },
+    { label: 'Paste', icon: <I.clipboard />, keys: `${MOD}+V`, run: pasteHere() },
     { label: 'Duplicate', icon: <I.duplicate />, keys: `${MOD}+D`, run: duplicateSelected },
     SEP,
     ...(one?.type === 'text' ? [{ label: 'Edit text', icon: <I.pencil />, keys: 'Enter', run: () => startEditing(one.id, 'end') } as Item] : []),
@@ -97,7 +118,7 @@ function boardItems(): Item[] {
   const s = getState();
   const anyLocked = s.elements.some((e) => e.locked);
   return [
-    { label: 'Paste', icon: <I.clipboard />, keys: `${MOD}+V`, run: () => void pasteFromClipboard() },
+    { label: 'Paste', icon: <I.clipboard />, keys: `${MOD}+V`, run: pasteHere() },
     { label: 'Select all', icon: <I.selectAll />, keys: `${MOD}+A`, disabled: !s.elements.some((e) => !e.locked), run: selectAll },
     ...(anyLocked ? [{ label: 'Unlock everything', icon: <I.lock open />, run: unlockAll } as Item] : []),
     SEP,
@@ -127,13 +148,15 @@ function MenuBody() {
   // Keep the menu on screen; flip it up/left near the edges.
   useLayoutEffect(() => {
     const el = ref.current!;
-    const r = el.getBoundingClientRect();
+    // offsetWidth/Height ignore the entry animation's scale.
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
     const W = window.innerWidth;
     const H = window.innerHeight;
     let left = menu.x;
     let top = menu.y;
-    if (left + r.width > W - 8) left = Math.max(8, menu.x - r.width);
-    if (top + r.height > H - 8) top = Math.max(8, H - 8 - r.height);
+    if (left + w > W - 8) left = Math.max(8, menu.x - w - 2);
+    if (top + h > H - 8) top = Math.max(8, H - 8 - h);
     setPos({ left, top, ready: true });
     if (!menu.text) el.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
   }, [menu.x, menu.y]);

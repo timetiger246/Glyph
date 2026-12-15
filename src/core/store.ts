@@ -41,7 +41,7 @@ export interface AppState {
   smartWrite: boolean;
   smartWriteBusy: boolean;
   /** Open right-click menu, in screen coordinates. */
-  contextMenu: { x: number; y: number; lockedId?: string; text?: boolean } | null;
+  contextMenu: { x: number; y: number; world: Point; lockedId?: string; text?: boolean } | null;
   /** Click-to-type point (world coordinates). */
   caret: Point | null;
   title: string;

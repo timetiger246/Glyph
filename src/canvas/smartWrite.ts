@@ -129,7 +129,8 @@ let busy = false;
 
 /** Recognises strokes and replaces them with a text box. Returns the recognised text. */
 export async function convertStrokes(strokes: FreedrawElement[]): Promise<string | null> {
-  if (busy) return null;
+  strokes = strokes.filter((s) => !s.locked);
+  if (busy || !strokes.length) return null;
   busy = true;
   setState({ smartWriteBusy: true });
   let text: string | null = null;
@@ -148,6 +149,7 @@ export async function convertStrokes(strokes: FreedrawElement[]): Promise<string
   const ids = new Set(strokes.map((s) => s.id));
   const current = getState().elements.filter((e) => ids.has(e.id));
   if (!current.length) return null; // erased meanwhile
+  if (current.some((e) => e.locked)) return null; // locked meanwhile: leave the ink alone
   const b = commonBounds(current)!;
   const lines = Math.max(1, text.split('\n').length);
   const fontSize = Math.round(Math.min(96, Math.max(14, (b.height / lines) * 0.72)));
