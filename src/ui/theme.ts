@@ -35,7 +35,7 @@ export function setTheme(theme: Theme, from?: { x: number; y: number }) {
     queued = theme;
     return;
   }
-  if (!doc.startViewTransition || reduced) return swap();
+  if (!doc.startViewTransition) return swap();
   const root = document.documentElement;
   root.classList.add('theme-switching');
   const vt = doc.startViewTransition(swap);
@@ -54,6 +54,12 @@ export function setTheme(theme: Theme, from?: { x: number; y: number }) {
   const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
   vt.ready
     .then(() => {
+      // With "reduce motion" on (Windows: Settings > Accessibility > Animation
+      // effects off) use a gentle cross-fade instead of the expanding circle.
+      if (reduced) {
+        root.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease-out', pseudoElement: '::view-transition-new(root)' });
+        return;
+      }
       root.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
         { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' },
