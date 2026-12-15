@@ -2,7 +2,7 @@ import { emptyDoc, isDocEmpty, type RichDoc } from '../richtext/model';
 import { commonBounds, elementBounds } from './geometry';
 import { createText, duplicateElements, LINE_HEIGHT } from './elements';
 import {
-  getElement, getState, pushHistory, selectedElements, setState, snapshot, updateElements, type AppState,
+  getElement, getState, pushHistory, selectedElements, setState, snapshot, toast, updateElements, type AppState,
 } from './store';
 import type { GlyphElement, Point, StyleDefaults, TextElement, Tool, Viewport } from './types';
 
@@ -24,7 +24,35 @@ export function clearSelection() {
 }
 
 export function selectAll() {
-  setState((s) => ({ selectedIds: s.elements.map((e) => e.id), tool: 'select', caret: null }));
+  setState((s) => ({ selectedIds: s.elements.filter((e) => !e.locked).map((e) => e.id), tool: 'select', caret: null }));
+}
+
+// ---------------------------------------------------------------------------
+// Locking: locked objects can't be selected, moved, edited or erased.
+// ---------------------------------------------------------------------------
+
+export function lockElements(ids: string[]) {
+  const set = new Set(ids);
+  if (!set.size) return;
+  if (getState().editingId && set.has(getState().editingId!)) endEditing();
+  updateElements((els) => els.map((e) => (set.has(e.id) ? { ...e, locked: true } : e)), { selectedIds: [] });
+  toast(set.size > 1 ? `Locked ${set.size} objects. Right-click one to unlock.` : 'Locked. Right-click it to unlock.');
+}
+
+export function unlockElements(ids: string[]) {
+  const set = new Set(ids);
+  updateElements((els) => els.map((e) => (set.has(e.id) && e.locked ? { ...e, locked: false } : e)), { selectedIds: ids, tool: 'select' });
+}
+
+export function unlockAll() {
+  const ids = getState().elements.filter((e) => e.locked).map((e) => e.id);
+  if (ids.length) unlockElements(ids);
+}
+
+/** Ctrl+Shift+L: lock the selection. */
+export function toggleLockSelected() {
+  const s = getState();
+  if (s.selectedIds.length) lockElements(s.selectedIds);
 }
 
 // ---------------------------------------------------------------------------
@@ -88,8 +116,8 @@ export function addTextElement(world: Point, doc: RichDoc, extra: Partial<TextEl
 
 export function deleteSelected() {
   const s = getState();
-  if (!s.selectedIds.length) return;
-  const ids = new Set(s.selectedIds);
+  const ids = new Set(s.elements.filter((e) => s.selectedIds.includes(e.id) && !e.locked).map((e) => e.id));
+  if (!ids.size) return;
   updateElements((els) => els.filter((e) => !ids.has(e.id)), { selectedIds: [] });
 }
 

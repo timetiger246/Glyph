@@ -3,13 +3,14 @@
  */
 import {
   deleteSelected, duplicateSelected, endEditing, nudgeSelected, reorder, resetView, resetZoom, selectAll, setTool,
-  startEditing, zoomBy, zoomToFit,
+  startEditing, toggleLockSelected, zoomBy, zoomToFit,
 } from '../core/actions';
 import { getState, redo, setState, undo } from '../core/store';
 import type { Tool } from '../core/types';
 import { copySelection, handleCanvasPaste } from '../canvas/appClipboard';
 import { runClearFormatting, runFormatScience, toggleMark } from '../canvas/textCommands';
 import { exportProjectFile, openProjectPicker } from '../persistence/files';
+import { toggleTheme } from './theme';
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select', '1': 'select', h: 'hand', t: 'text', '2': 'text', r: 'rectangle', '3': 'rectangle', o: 'ellipse', '4': 'ellipse',
@@ -36,6 +37,7 @@ function onKeyDown(e: KeyboardEvent) {
     if (k === 'z' && !e.shiftKey) return run(undo);
     if ((k === 'z' && e.shiftKey) || k === 'y') return run(redo);
     if (k === 'a') return run(selectAll);
+    if (k === 'l' && e.shiftKey) return run(toggleLockSelected);
     if (k === 'd') return run(duplicateSelected);
     if (k === 's') return run(exportProjectFile);
     if (k === 'o') return run(openProjectPicker);
@@ -57,7 +59,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
 
-  if (e.altKey && e.shiftKey && e.code === 'KeyD') return run(() => setState({ theme: s.theme === 'dark' ? 'light' : 'dark' }));
+  if (e.altKey && e.shiftKey && e.code === 'KeyD') return run(() => toggleTheme());
   if (e.key === 'Escape') {
     return run(() => {
       if (s.caret || sel) setState({ caret: null, selectedIds: [] });

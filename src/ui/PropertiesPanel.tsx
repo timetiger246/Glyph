@@ -1,7 +1,7 @@
-import { applyStyle, deleteSelected, duplicateSelected, patchSelected, reorder } from '../core/actions';
+import { applyStyle, deleteSelected, duplicateSelected, lockElements, patchSelected, reorder } from '../core/actions';
 import { PALETTE, PALETTE_TOKENS, cssColor } from '../core/colors';
 import { isLinear } from '../core/elements';
-import { selectedElements, shallowArrayEq, useApp } from '../core/store';
+import { getState, selectedElements, shallowArrayEq, useApp } from '../core/store';
 import type { FreedrawElement, GlyphElement, StyleDefaults } from '../core/types';
 import { convertStrokes, setSmartWrite } from '../canvas/smartWrite';
 import { MOD } from './Chrome';
@@ -202,15 +202,13 @@ export function PropertiesPanel() {
       </section>
       {sel.length > 0 && (
         <section>
-          <h4>Layer</h4>
-          <div className="g-seg">
+          <h4>Actions</h4>
+          <div className="g-seg tight">
             <button className="g-btn sm" onClick={() => reorder('back')} title={`Send to back (${MOD}+⇧+[)`} aria-label="Send to back"><I.back /></button>
-            <button className="g-btn sm" onClick={() => reorder('backward')} title={`Send backward (${MOD}+[)`} aria-label="Send backward"><I.backward /></button>
-            <button className="g-btn sm" onClick={() => reorder('forward')} title={`Bring forward (${MOD}+])`} aria-label="Bring forward"><I.forward /></button>
             <button className="g-btn sm" onClick={() => reorder('front')} title={`Bring to front (${MOD}+⇧+])`} aria-label="Bring to front"><I.front /></button>
-          </div>
-          <div className="g-seg">
-            <button className="g-btn sm" onClick={duplicateSelected} title={`Duplicate (${MOD}+D)`} aria-label="Duplicate"><I.copy /></button>
+            <span className="g-sep" />
+            <button className="g-btn sm" onClick={duplicateSelected} title={`Duplicate (${MOD}+D)`} aria-label="Duplicate"><I.duplicate /></button>
+            <button className="g-btn sm" onClick={() => lockElements(getState().selectedIds)} title={`Lock: can't be moved, edited or erased (${MOD}+⇧+L)`} aria-label="Lock"><I.lock /></button>
             <button className="g-btn sm danger" onClick={deleteSelected} title="Delete (Del)" aria-label="Delete"><I.trash /></button>
           </div>
         </section>

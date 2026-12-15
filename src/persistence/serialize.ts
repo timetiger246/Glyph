@@ -72,6 +72,7 @@ export function validateElement(raw: unknown): GlyphElement | null {
     height: Math.max(0, num(r.height)),
     angle: num(r.angle),
     opacity: Math.min(1, Math.max(0.05, num(r.opacity, 1))),
+    ...(r.locked === true ? { locked: true } : {}),
   };
   const shape = {
     strokeColor: str(r.strokeColor, 'ink'),

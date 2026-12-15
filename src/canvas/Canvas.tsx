@@ -8,7 +8,7 @@ import { createFreedraw, createLinear, createShape, isLinear, withWorldPoints, w
 import { boxContains, commonBounds, elementBounds, hitTest, screenToWorld, snapAngle, center, type Box } from '../core/geometry';
 import { simplify } from '../core/shapes';
 import {
-  getState, pushHistory, setState, shallowArrayEq, snapshot, updateElementsSilently, useApp,
+  getState, pushHistory, setState, shallowArrayEq, snapshot, toast, updateElementsSilently, useApp,
 } from '../core/store';
 import type { GlyphElement, Point, Viewport } from '../core/types';
 import { docFromText } from '../richtext/model';
@@ -31,11 +31,12 @@ type Drag =
   | { kind: 'click-empty'; origin: Point; additive: boolean; base: string[] };
 
 const DRAG_THRESHOLD = 3;
+let lastLockedHint = 0;
 
-/** Topmost element under a world point. */
-export function hitElement(p: Point, zoom: number, els = getState().elements): GlyphElement | null {
+/** Topmost element under a world point. Locked objects are ignored unless asked for. */
+export function hitElement(p: Point, zoom: number, els = getState().elements, includeLocked = false): GlyphElement | null {
   const tol = 6 / zoom;
-  for (let i = els.length - 1; i >= 0; i--) if (hitTest(els[i], p, tol)) return els[i];
+  for (let i = els.length - 1; i >= 0; i--) if ((includeLocked || !els[i].locked) && hitTest(els[i], p, tol)) return els[i];
   return null;
 }
 
@@ -221,6 +222,11 @@ export function Canvas() {
             }
             drag = { kind: 'move', origin: p, before, originals };
           } else {
+            const locked = hitElement(p, s.viewport.zoom, s.elements, true);
+            if (locked?.locked && Date.now() - lastLockedHint > 4000) {
+              lastLockedHint = Date.now();
+              toast('That’s locked. Right-click it to unlock.');
+            }
             drag = { kind: 'click-empty', origin: p, additive: e.shiftKey, base: e.shiftKey ? s.selectedIds : [] };
             if (!e.shiftKey) setState({ selectedIds: [], caret: null });
           }
@@ -286,7 +292,7 @@ export function Canvas() {
       const hits = new Set(s.erasing);
       for (let i = 0; i <= steps; i++) {
         const q = { x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps };
-        for (const el of s.elements) if (!hits.has(el.id) && hitTest(el, q, tol)) hits.add(el.id);
+        for (const el of s.elements) if (!el.locked && !hits.has(el.id) && hitTest(el, q, tol)) hits.add(el.id);
       }
       if (hits.size !== s.erasing.length) setState({ erasing: [...hits] });
     };
@@ -312,7 +318,7 @@ export function Canvas() {
         case 'marquee': {
           const o = drag.origin;
           const box = { x: Math.min(o.x, p.x), y: Math.min(o.y, p.y), width: Math.abs(p.x - o.x), height: Math.abs(p.y - o.y) };
-          const inside = s.elements.filter((el) => boxContains(box, elementBounds(el))).map((el) => el.id);
+          const inside = s.elements.filter((el) => !el.locked && boxContains(box, elementBounds(el))).map((el) => el.id);
           const ids = drag.additive ? [...new Set([...drag.base, ...inside])] : inside;
           setState({ marquee: box, selectedIds: shallowArrayEq(ids, s.selectedIds) ? s.selectedIds : ids });
           return;
@@ -508,12 +514,40 @@ export function Canvas() {
 
     const onLeave = () => setPointerWorld(null);
 
+    // Right-click: Glyph's own menu, aware of what's under the pointer.
+    const onContextMenu = (e: MouseEvent) => {
+      const target = e.target as Element;
+      if (target.closest('.g-ui')) return;
+      e.preventDefault();
+      const s = getState();
+      const r = node.getBoundingClientRect();
+      const p = toWorld(e);
+      setPointerWorld(p);
+      if (s.editingId && target.closest('.g-text.editing')) {
+        setState({ contextMenu: { x: e.clientX - r.left, y: e.clientY - r.top, text: true } });
+        return;
+      }
+      if (s.editingId) endEditing();
+      const hit = hitElement(p, s.viewport.zoom, getState().elements, true);
+      if (hit?.locked) {
+        setState({ selectedIds: [], caret: null, contextMenu: { x: e.clientX - r.left, y: e.clientY - r.top, lockedId: hit.id } });
+        return;
+      }
+      const cur = getState().selectedIds;
+      const selBounds = cur.length > 1 ? commonBounds(getState().elements.filter((el) => cur.includes(el.id))) : null;
+      const inSelection = selBounds && p.x >= selBounds.x && p.y >= selBounds.y && p.x <= selBounds.x + selBounds.width && p.y <= selBounds.y + selBounds.height;
+      if (hit && !cur.includes(hit.id) && !inSelection) select([hit.id]);
+      else if (!hit && !inSelection) setState({ selectedIds: [], caret: null });
+      setState({ contextMenu: { x: e.clientX - r.left, y: e.clientY - r.top } });
+    };
+
     node.addEventListener('pointerdown', onPointerDown);
     node.addEventListener('pointermove', onPointerMove);
     node.addEventListener('pointerup', onPointerUp);
     node.addEventListener('pointercancel', onPointerUp);
     node.addEventListener('dblclick', onDoubleClick);
     node.addEventListener('pointerleave', onLeave);
+    node.addEventListener('contextmenu', onContextMenu);
     return () => {
       node.removeEventListener('pointerdown', onPointerDown);
       node.removeEventListener('pointermove', onPointerMove);
@@ -521,6 +555,7 @@ export function Canvas() {
       node.removeEventListener('pointercancel', onPointerUp);
       node.removeEventListener('dblclick', onDoubleClick);
       node.removeEventListener('pointerleave', onLeave);
+      node.removeEventListener('contextmenu', onContextMenu);
     };
   }, []);
 

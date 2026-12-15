@@ -1,0 +1,209 @@
+/**
+ * Glyph's right-click menu. What it offers depends on what was clicked:
+ * empty board, a selection, a locked object, or text being edited.
+ */
+import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  duplicateSelected, lockElements, reorder, resetZoom, selectAll, startEditing, unlockAll, unlockElements, zoomToFit, deleteSelected,
+} from '../core/actions';
+import { getState, selectedElements, setState, useApp } from '../core/store';
+import type { FreedrawElement } from '../core/types';
+import { copySelectionToClipboard, pasteFromClipboard } from '../canvas/appClipboard';
+import { convertStrokes } from '../canvas/smartWrite';
+import { runClearFormatting, runFormatScience, toggleMark } from '../canvas/textCommands';
+import { MOD } from './Chrome';
+import { I } from './icons';
+import { toggleTheme } from './theme';
+
+type Item =
+  | { sep: true }
+  | { label: string; icon?: React.ReactNode; keys?: string; run: () => void; danger?: boolean; disabled?: boolean };
+
+const SEP: Item = { sep: true };
+
+function close() {
+  setState({ contextMenu: null });
+}
+
+/** Paste into the text box being edited, keeping its own rich-paste handling. */
+async function pasteIntoEditor() {
+  const editor = document.querySelector<HTMLElement>('.g-text.editing [contenteditable]') ?? document.querySelector<HTMLElement>('.g-text.editing');
+  if (!editor) return;
+  const dt = new DataTransfer();
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      if (item.types.includes('text/html') && !dt.getData('text/html')) dt.setData('text/html', await (await item.getType('text/html')).text());
+      if (item.types.includes('text/plain') && !dt.getData('text/plain')) dt.setData('text/plain', await (await item.getType('text/plain')).text());
+    }
+  } catch {
+    return;
+  }
+  editor.focus();
+  editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+}
+
+function textItems(): Item[] {
+  const hasSelection = !(window.getSelection()?.isCollapsed ?? true);
+  return [
+    { label: 'Cut', icon: <I.scissors />, keys: `${MOD}+X`, disabled: !hasSelection, run: () => document.execCommand('cut') },
+    { label: 'Copy', icon: <I.copy />, keys: `${MOD}+C`, disabled: !hasSelection, run: () => document.execCommand('copy') },
+    { label: 'Paste', icon: <I.clipboard />, keys: `${MOD}+V`, run: () => void pasteIntoEditor() },
+    { label: 'Select all text', icon: <I.selectAll />, keys: `${MOD}+A`, run: () => document.execCommand('selectAll') },
+    SEP,
+    { label: 'Bold', keys: `${MOD}+B`, icon: <b className="g-cm-glyph">B</b>, run: () => toggleMark('b') },
+    { label: 'Italic', keys: `${MOD}+I`, icon: <i className="g-cm-glyph">I</i>, run: () => toggleMark('i') },
+    { label: 'Subscript', keys: `${MOD}+,`, icon: <span className="g-cm-glyph">x<sub>2</sub></span>, run: () => toggleMark('sub') },
+    { label: 'Superscript', keys: `${MOD}+.`, icon: <span className="g-cm-glyph">x<sup>2</sup></span>, run: () => toggleMark('sup') },
+    { label: 'Format as science', icon: <I.flask />, keys: `${MOD}+⇧+F`, run: runFormatScience },
+    { label: 'Clear formatting', icon: <I.eraseFormat />, keys: `${MOD}+\\`, run: runClearFormatting },
+  ];
+}
+
+function lockedItems(id: string): Item[] {
+  const others = getState().elements.filter((e) => e.locked).length > 1;
+  return [
+    { label: 'Unlock', icon: <I.lock open />, run: () => unlockElements([id]) },
+    ...(others ? [{ label: 'Unlock everything', icon: <I.lock open />, run: unlockAll }] : []),
+  ];
+}
+
+function selectionItems(): Item[] {
+  const sel = selectedElements();
+  const one = sel.length === 1 ? sel[0] : null;
+  const strokes = sel.filter((e): e is FreedrawElement => e.type === 'draw');
+  return [
+    { label: 'Cut', icon: <I.scissors />, keys: `${MOD}+X`, run: () => void copySelectionToClipboard(true) },
+    { label: 'Copy', icon: <I.copy />, keys: `${MOD}+C`, run: () => void copySelectionToClipboard() },
+    { label: 'Paste', icon: <I.clipboard />, keys: `${MOD}+V`, run: () => void pasteFromClipboard() },
+    { label: 'Duplicate', icon: <I.duplicate />, keys: `${MOD}+D`, run: duplicateSelected },
+    SEP,
+    ...(one?.type === 'text' ? [{ label: 'Edit text', icon: <I.pencil />, keys: 'Enter', run: () => startEditing(one.id, 'end') } as Item] : []),
+    ...(strokes.length && strokes.length === sel.length
+      ? [{ label: 'Convert to text', icon: <I.wand />, run: () => void convertStrokes(strokes) } as Item]
+      : []),
+    { label: 'Bring to front', icon: <I.front />, keys: `${MOD}+⇧+]`, run: () => reorder('front') },
+    { label: 'Bring forward', icon: <I.forward />, keys: `${MOD}+]`, run: () => reorder('forward') },
+    { label: 'Send backward', icon: <I.backward />, keys: `${MOD}+[`, run: () => reorder('backward') },
+    { label: 'Send to back', icon: <I.back />, keys: `${MOD}+⇧+[`, run: () => reorder('back') },
+    SEP,
+    { label: sel.length > 1 ? `Lock ${sel.length} objects` : 'Lock', icon: <I.lock />, keys: `${MOD}+⇧+L`, run: () => lockElements(sel.map((e) => e.id)) },
+    { label: 'Zoom to selection', icon: <I.focus />, run: () => zoomToFit(sel) },
+    SEP,
+    { label: 'Delete', icon: <I.trash />, keys: 'Del', danger: true, run: deleteSelected },
+  ];
+}
+
+function boardItems(): Item[] {
+  const s = getState();
+  const anyLocked = s.elements.some((e) => e.locked);
+  return [
+    { label: 'Paste', icon: <I.clipboard />, keys: `${MOD}+V`, run: () => void pasteFromClipboard() },
+    { label: 'Select all', icon: <I.selectAll />, keys: `${MOD}+A`, disabled: !s.elements.some((e) => !e.locked), run: selectAll },
+    ...(anyLocked ? [{ label: 'Unlock everything', icon: <I.lock open />, run: unlockAll } as Item] : []),
+    SEP,
+    { label: 'Fit everything', icon: <I.fit />, keys: '⇧+1', disabled: !s.elements.length, run: () => zoomToFit() },
+    { label: 'Zoom to 100%', icon: <I.focus />, keys: `${MOD}+0`, run: resetZoom },
+    { label: s.grid ? 'Hide grid' : 'Show grid', icon: <I.grid />, keys: `${MOD}+'`, run: () => setState({ grid: !s.grid }) },
+    { label: s.theme === 'dark' ? 'Light mode' : 'Dark mode', icon: s.theme === 'dark' ? <I.sun /> : <I.moon />, keys: '⇧+Alt+D', run: () => toggleTheme(s.contextMenu ?? undefined) },
+    SEP,
+    { label: 'Export image…', icon: <I.image />, keys: `${MOD}+⇧+E`, run: () => setState({ dialog: 'export' }) },
+  ];
+}
+
+export function ContextMenu() {
+  const menu = useApp((s) => s.contextMenu);
+  if (!menu) return null;
+  return <MenuBody key={`${menu.x},${menu.y}`} />;
+}
+
+function MenuBody() {
+  const menu = getState().contextMenu!;
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: menu.x, top: menu.y, ready: false });
+  const [items] = useState<Item[]>(() =>
+    menu.text ? textItems() : menu.lockedId ? lockedItems(menu.lockedId) : getState().selectedIds.length ? selectionItems() : boardItems(),
+  );
+
+  // Keep the menu on screen; flip it up/left near the edges.
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const r = el.getBoundingClientRect();
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    let left = menu.x;
+    let top = menu.y;
+    if (left + r.width > W - 8) left = Math.max(8, menu.x - r.width);
+    if (top + r.height > H - 8) top = Math.max(8, H - 8 - r.height);
+    setPos({ left, top, ready: true });
+    if (!menu.text) el.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+  }, [menu.x, menu.y]);
+
+  useLayoutEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const buttons = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
+        const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        const next = e.key === 'ArrowDown' ? (i + 1) % buttons.length : (i - 1 + buttons.length) % buttons.length;
+        buttons[next]?.focus();
+      }
+    };
+    const onBlur = () => close();
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('wheel', close, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('wheel', close);
+    };
+  }, []);
+
+  // Drop separators that would sit at either end or next to each other.
+  const shown = items.filter((it, i, arr) => !('sep' in it) || (i > 0 && i < arr.length - 1 && !('sep' in arr[i - 1])));
+
+  return (
+    <div
+      ref={ref}
+      className="g-ui g-cmenu"
+      role="menu"
+      style={{ left: pos.left, top: pos.top, visibility: pos.ready ? 'visible' : 'hidden' }}
+      onContextMenu={(e) => e.preventDefault()}
+      // Keep focus (and the text selection) where it is while clicking items.
+      onPointerDown={(e) => menu.text && e.preventDefault()}
+    >
+      {shown.map((it, i) =>
+        'sep' in it ? (
+          <div className="g-menu-sep" key={`sep${i}`} />
+        ) : (
+          <button
+            key={it.label}
+            className={`g-menu-item${it.danger ? ' danger' : ''}`}
+            role="menuitem"
+            disabled={it.disabled}
+            tabIndex={menu.text ? -1 : 0}
+            onClick={() => {
+              close();
+              it.run();
+            }}
+          >
+            <span className="g-cm-icon">{it.icon}</span>
+            <span>{it.label}</span>
+            {it.keys && <kbd>{it.keys}</kbd>}
+          </button>
+        ),
+      )}
+    </div>
+  );
+}

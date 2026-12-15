@@ -137,8 +137,53 @@ export function handleCanvasPaste(e: ClipboardEvent) {
   } catch {
     /* ignore */
   }
-  const payload = readPayload(html, text, custom);
-  if (payload) return pasteElements(payload);
-  if (pasteExternal(html, text)) return;
+  if (pasteData(html, text, custom)) return;
   if (cd.files?.length) toast('Images can’t be pasted yet. Paste text instead.');
+}
+
+function pasteData(html: string, text: string, custom = ''): boolean {
+  const payload = readPayload(html, text, custom);
+  if (payload) {
+    pasteElements(payload);
+    return true;
+  }
+  return pasteExternal(html, text);
+}
+
+/** Copy (or cut) the selection without a clipboard event, e.g. from the right-click menu. */
+export async function copySelectionToClipboard(cut = false): Promise<void> {
+  const els = selectedElements();
+  if (!els.length) return;
+  const payload = payloadFor(els);
+  const plain = plainFor(els);
+  memory = { payload, plain };
+  try {
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        'text/plain': new Blob([plain], { type: 'text/plain' }),
+        'text/html': new Blob([htmlFor(els, payload)], { type: 'text/html' }),
+      }),
+    ]);
+  } catch {
+    // Without clipboard permission the copy still works inside Glyph.
+  }
+  if (cut) deleteSelected();
+}
+
+/** Paste from the system clipboard without a paste event (right-click menu). */
+export async function pasteFromClipboard(): Promise<void> {
+  let html = '';
+  let text = '';
+  try {
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      if (!html && item.types.includes('text/html')) html = await (await item.getType('text/html')).text();
+      if (!text && item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text();
+    }
+  } catch {
+    if (memory) return pasteElements(memory.payload);
+    toast(`Your browser blocked reading the clipboard. Press ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}+V instead.`, 3500);
+    return;
+  }
+  if (!pasteData(html, text)) toast('Nothing to paste.');
 }

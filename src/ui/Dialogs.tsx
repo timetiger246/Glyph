@@ -173,6 +173,8 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Duplicate', `${MOD}+D`],
       ['Delete', 'Delete or Backspace'],
       ['Select all', `${MOD}+A`],
+      ['Lock selection', `${MOD}+⇧+L`],
+      ['More actions', 'Right-click'],
       ['Bring forward / to front', `${MOD}+] / ${MOD}+⇧+]`],
       ['Send backward / to back', `${MOD}+[ / ${MOD}+⇧+[`],
       ['Nudge', 'Arrow keys (⇧ for 10)'],

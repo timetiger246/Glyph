@@ -11,13 +11,13 @@
   --font-hand: 'Patrick Hand', 'Segoe Print', 'Bradley Hand', var(--font-sans-stack), sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
-  --bg: #fbfbfa;
-  --grid: rgba(30, 30, 36, 0.13);
-  --surface: rgba(255, 255, 255, 0.92);
+  --bg: #fafaf9;
+  --grid: rgba(30, 30, 36, 0.12);
+  --surface: rgba(255, 255, 255, 0.94);
   --surface-solid: #ffffff;
-  --surface-2: #f3f3f1;
-  --border: rgba(20, 20, 26, 0.09);
-  --border-strong: rgba(20, 20, 26, 0.16);
+  --surface-2: #f4f4f2;
+  --border: rgba(20, 20, 26, 0.08);
+  --border-strong: rgba(20, 20, 26, 0.15);
   --text: #1d1d22;
   --text-2: #5d5f66;
   --text-3: #8f9198;
@@ -27,36 +27,38 @@
   --accent-strong: #0a7569;
   --accent-contrast: #ffffff;
   --select: #0d8a7e;
-  --shadow: 0 1px 2px rgba(15, 15, 20, 0.06), 0 6px 20px -6px rgba(15, 15, 20, 0.12);
-  --shadow-lg: 0 2px 6px rgba(15, 15, 20, 0.06), 0 22px 48px -12px rgba(15, 15, 20, 0.24);
+  --shadow: 0 0 0 0.5px rgba(15, 15, 20, 0.04), 0 1px 2px rgba(15, 15, 20, 0.05), 0 8px 24px -10px rgba(15, 15, 20, 0.14);
+  --shadow-lg: 0 0 0 0.5px rgba(15, 15, 20, 0.05), 0 2px 6px rgba(15, 15, 20, 0.06), 0 22px 48px -14px rgba(15, 15, 20, 0.26);
+  --danger: #d9363e;
   --logo-bg: #1d1d22;
   --logo-fg: #fbfbfa;
-  --radius: 10px;
-  --radius-sm: 7px;
+  --radius: 12px;
+  --radius-sm: 8px;
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --bg: #141416;
-  --grid: rgba(230, 230, 236, 0.1);
-  --surface: rgba(30, 30, 34, 0.92);
-  --surface-solid: #1e1e22;
-  --surface-2: #26262b;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.15);
-  --text: #e6e6ea;
-  --text-2: #a4a6ad;
-  --text-3: #74767d;
-  --hover: rgba(255, 255, 255, 0.06);
-  --active-bg: rgba(63, 207, 185, 0.16);
+  --bg: #131316;
+  --grid: rgba(230, 230, 240, 0.085);
+  --surface: rgba(28, 28, 33, 0.94);
+  --surface-solid: #1c1c21;
+  --surface-2: #25252b;
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #ececf0;
+  --text-2: #a3a5ad;
+  --text-3: #6f717a;
+  --hover: rgba(255, 255, 255, 0.065);
+  --active-bg: rgba(63, 207, 185, 0.15);
   --accent: #3fcfb9;
   --accent-strong: #5fdcc8;
   --accent-contrast: #0d1514;
   --select: #3fcfb9;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -8px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.3), 0 24px 56px -12px rgba(0, 0, 0, 0.7);
-  --logo-bg: #e6e6ea;
-  --logo-fg: #141416;
+  --shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px -10px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3), 0 24px 56px -12px rgba(0, 0, 0, 0.75);
+  --logo-bg: #ececf0;
+  --logo-fg: #131316;
+  --danger: #ff6e6e;
   color-scheme: dark;
 }
 
@@ -79,7 +81,18 @@ body {
   font-family: var(--font-ui);
   font-size: 13px;
   -webkit-font-smoothing: antialiased;
-  transition: background-color 0.2s ease;
+}
+
+/* Theme switch: everything changes in one frame inside a view transition. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 button,
@@ -312,6 +325,7 @@ kbd {
 .g-topbar,
 .g-dock,
 .g-zoom,
+.g-history,
 .g-panel,
 .g-texttb {
   background: var(--surface);
@@ -334,11 +348,12 @@ kbd {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 4px;
-  height: 44px;
+  padding: 3px;
+  height: 42px;
 }
 .g-topbar.left {
   left: 12px;
+  z-index: 15;
 }
 .g-topbar.right {
   right: 12px;
@@ -373,9 +388,21 @@ kbd {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
+  gap: 1px;
+  padding: 3px;
   animation: none;
+}
+.g-dock .g-btn.on {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.g-dock .g-btn.lock {
+  width: 28px;
+  color: var(--text-3);
+}
+.g-dock .g-btn.lock.on {
+  background: var(--active-bg);
+  color: var(--accent);
 }
 
 .g-btn {
@@ -383,8 +410,8 @@ kbd {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border: 0;
   background: transparent;
   border-radius: var(--radius-sm);
@@ -421,7 +448,7 @@ kbd {
   cursor: default;
 }
 .g-btn.danger:hover {
-  color: #d9363e;
+  color: var(--danger);
 }
 .g-btn:focus-visible,
 .g-zoom-pct:focus-visible,
@@ -516,10 +543,31 @@ kbd {
   margin: 5px 4px;
 }
 
-/* zoom */
-.g-zoom {
+/* bottom-left: zoom + undo/redo */
+.g-corner-bl {
+  position: absolute;
   left: 12px;
   bottom: 12px;
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+}
+.g-corner-bl > .g-ui {
+  position: relative;
+}
+.g-history {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  gap: 1px;
+}
+.g-history .g-tip {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+/* zoom */
+.g-zoom {
   display: flex;
   align-items: center;
   padding: 3px;
@@ -985,7 +1033,7 @@ kbd {
     top: auto;
     bottom: 12px;
   }
-  .g-zoom {
+  .g-corner-bl {
     bottom: 68px;
   }
   .g-title {
@@ -1050,4 +1098,72 @@ kbd {
   height: 30px;
   font-size: 12px;
   margin-top: 4px;
+}
+
+/* ---------------------------------------------------------------------------
+   Right-click menu
+   --------------------------------------------------------------------------- */
+
+.g-cmenu {
+  position: absolute;
+  z-index: 40;
+  min-width: 228px;
+  padding: 5px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  animation: g-cm-in 0.1s ease-out;
+  transform-origin: top left;
+}
+@keyframes g-cm-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.g-cmenu .g-menu-item {
+  padding: 6px 8px;
+  gap: 9px;
+  font-size: 13px;
+  outline: none;
+}
+.g-cmenu .g-menu-item:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+.g-cmenu .g-menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.g-cmenu .g-menu-item:disabled:hover {
+  background: transparent;
+}
+.g-cmenu kbd,
+.g-menu kbd {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+.g-cmenu .g-menu-item.danger,
+.g-cmenu .g-menu-item.danger svg {
+  color: var(--danger);
+}
+.g-cm-icon {
+  flex: none !important;
+  width: 16px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--text-2);
+}
+.g-cm-glyph {
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 1;
+}
+.g-cm-glyph sub,
+.g-cm-glyph sup {
+  font-size: 9px;
 }

@@ -219,6 +219,54 @@ export const I = {
       <path d="M5 19.5h4v-2.2a7 7 0 116 0v2.2h4" />
     </Icon>
   ),
+  pin: () => (
+    <Icon size={16}>
+      <path d="M9 4.5h6M10 4.5v5l-3 3.5h10l-3-3.5v-5M12 13v6.5" />
+    </Icon>
+  ),
+  scissors: () => (
+    <Icon size={16}>
+      <circle cx="6.5" cy="17" r="2.5" />
+      <circle cx="17.5" cy="17" r="2.5" />
+      <path d="M8.3 15.2L18 4.5M15.7 15.2L6 4.5" />
+    </Icon>
+  ),
+  clipboard: () => (
+    <Icon size={16}>
+      <rect x="5.5" y="5" width="13" height="15.5" rx="2" />
+      <path d="M9 5V4a1 1 0 011-1h4a1 1 0 011 1v1M9 3.8h6" />
+    </Icon>
+  ),
+  duplicate: () => (
+    <Icon size={16}>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M15.5 8.5V6a1.5 1.5 0 00-1.5-1.5H6A1.5 1.5 0 004.5 6v8A1.5 1.5 0 006 15.5h2.5M14 11.5v5M11.5 14h5" />
+    </Icon>
+  ),
+  selectAll: () => (
+    <Icon size={16}>
+      <path d="M4.5 8V6a1.5 1.5 0 011.5-1.5h2M16 4.5h2A1.5 1.5 0 0119.5 6v2M19.5 16v2a1.5 1.5 0 01-1.5 1.5h-2M8 19.5H6A1.5 1.5 0 014.5 18v-2" />
+      <rect x="8.5" y="8.5" width="7" height="7" rx="1" />
+    </Icon>
+  ),
+  pencil: () => (
+    <Icon size={16}>
+      <path d="M4.5 19.5l1-4L15.8 5.2a2 2 0 012.9 0l.1.1a2 2 0 010 2.9L8.5 18.5z" />
+      <path d="M13.5 7.5l3 3" />
+    </Icon>
+  ),
+  wand: () => (
+    <Icon size={16}>
+      <path d="M4.5 19.5L15 9M13 7l4 4" />
+      <path d="M18 3.5v3M16.5 5h3M20 10.5v2M19 11.5h2M9 3.5v2M8 4.5h2" />
+    </Icon>
+  ),
+  focus: () => (
+    <Icon size={16}>
+      <path d="M4.5 8.5v-3a1 1 0 011-1h3M15.5 4.5h3a1 1 0 011 1v3M19.5 15.5v3a1 1 0 01-1 1h-3M8.5 19.5h-3a1 1 0 01-1-1v-3" />
+      <circle cx="12" cy="12" r="2.5" />
+    </Icon>
+  ),
   chevron: () => (
     <Icon size={12} strokeWidth={2}>
       <path d="M6 9l6 6 6-6" />

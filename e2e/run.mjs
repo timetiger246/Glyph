@@ -562,6 +562,119 @@ await test('Smart Write converts handwriting into text after a pause (recognizer
   eq((await state()).smartWrite, true, 'setting remembered');
 });
 
+const rect = async (x0, y0, x1, y1) => {
+  await page.keyboard.press('r');
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  await page.mouse.move(x1, y1, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.press('v');
+};
+const menuItems = () => page.$$eval('.g-cmenu .g-menu-item', (els) => els.map((e) => e.querySelector('span:nth-child(2)').textContent));
+const clickMenu = async (label) => {
+  await page.click(`.g-cmenu .g-menu-item:has-text("${label}")`);
+  await page.waitForFunction(() => !document.querySelector('.g-cmenu'));
+};
+
+await test('right-click shows Glyph’s own menu for the board, a selection and text', async () => {
+  // Empty board.
+  await page.mouse.click(700, 500, { button: 'right' });
+  await page.waitForSelector('.g-cmenu');
+  const board = await menuItems();
+  for (const l of ['Paste', 'Select all', 'Fit everything', 'Hide grid', 'Dark mode', 'Export image…']) assert(board.includes(l), `board menu has ${l}`);
+  await page.keyboard.press('Escape');
+  eq(await page.$('.g-cmenu'), null, 'Escape closes');
+  // An object: right-click selects it and offers object actions.
+  await rect(500, 300, 640, 400);
+  await page.mouse.click(1000, 700);
+  await page.mouse.click(500, 350, { button: 'right' });
+  await page.waitForSelector('.g-cmenu');
+  eq((await state()).selectedIds.length, 1, 'right-click selected the object');
+  const obj = await menuItems();
+  for (const l of ['Cut', 'Copy', 'Paste', 'Duplicate', 'Bring to front', 'Send to back', 'Lock', 'Delete']) assert(obj.includes(l), `object menu has ${l}`);
+  await clickMenu('Duplicate');
+  eq((await elements()).length, 2, 'duplicated from the menu');
+  await page.mouse.click(516, 366, { button: 'right' });
+  await clickMenu('Delete');
+  eq((await elements()).length, 1, 'deleted from the menu');
+  // Copy + paste through the menu (real system clipboard).
+  await page.mouse.click(500, 350, { button: 'right' });
+  await clickMenu('Copy');
+  await page.waitForTimeout(150);
+  await page.mouse.move(900, 600);
+  await page.mouse.click(900, 600, { button: 'right' });
+  await clickMenu('Paste');
+  await page.waitForFunction(() => window.__glyph.getState().elements.length === 2, null, { timeout: 3000 }).catch(() => {});
+  eq((await elements()).length, 2, 'pasted from the menu');
+  // Text being edited gets text commands.
+  await page.mouse.click(900, 250);
+  await page.keyboard.type('H2O');
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.up('Shift');
+  const box = await (await page.$('.g-text.editing')).boundingBox();
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2, { button: 'right' });
+  await page.waitForSelector('.g-cmenu');
+  const text = await menuItems();
+  for (const l of ['Cut', 'Copy', 'Paste', 'Bold', 'Subscript', 'Superscript', 'Format as science']) assert(text.includes(l), `text menu has ${l}`);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2, { button: 'right' });
+  await page.waitForSelector('.g-cmenu');
+  await clickMenu('Format as science');
+  await page.keyboard.press('Escape');
+  const t = (await elements()).find((e) => e.type === 'text');
+  eq(show(t.doc), ['H[2:sub]O'], 'formatted from the text menu');
+  await page.screenshot({ path: join(out, 'context-menu.png') });
+});
+
+await test('locked objects can’t be selected, moved, erased or deleted until unlocked', async () => {
+  await rect(500, 300, 640, 400);
+  await page.mouse.click(500, 350);
+  await page.keyboard.press(`${MOD}+Shift+L`);
+  let el = (await elements())[0];
+  const at = [el.x, el.y];
+  eq(el.locked, true, 'locked with the shortcut');
+  eq((await state()).selectedIds, [], 'lock deselects');
+  // Can't select or drag it.
+  await page.mouse.move(500, 350);
+  await page.mouse.down();
+  await page.mouse.move(560, 420, { steps: 4 });
+  await page.mouse.up();
+  el = (await elements())[0];
+  eq([el.x, el.y], at, 'did not move');
+  await page.keyboard.press(`${MOD}+A`);
+  eq((await state()).selectedIds, [], 'select all skips locked');
+  await page.keyboard.press('Delete');
+  // Eraser ignores it.
+  await page.keyboard.press('e');
+  await page.mouse.move(490, 350);
+  await page.mouse.down();
+  await page.mouse.move(660, 350, { steps: 8 });
+  await page.mouse.up();
+  eq((await elements()).length, 1, 'not erased');
+  await page.keyboard.press('v');
+  // Survives reload.
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  eq((await elements())[0].locked, true, 'lock is saved');
+  // Right-click → Unlock.
+  await page.mouse.click(500, 350, { button: 'right' });
+  await page.waitForSelector('.g-cmenu');
+  eq(await menuItems(), ['Unlock'], 'locked object menu');
+  await clickMenu('Unlock');
+  eq((await elements())[0].locked, false, 'unlocked');
+  eq((await state()).selectedIds.length, 1, 'unlocked object is selected');
+  // Lock from the menu, undo brings it back unlocked.
+  await page.mouse.click(500, 350, { button: 'right' });
+  await clickMenu('Lock');
+  eq((await elements())[0].locked, true, 'locked from the menu');
+  await page.click('.g-history button[aria-label="Undo"]');
+  eq((await elements())[0].locked, false, 'undo button unlocks');
+  await page.click('.g-history button[aria-label="Redo"]');
+  eq((await elements())[0].locked, true, 'redo button locks again');
+});
+
 await test('eraser removes what it touches', async () => {
   await page.keyboard.press('l');
   await page.mouse.move(300, 300);
@@ -618,8 +731,12 @@ await test('dark mode toggles and text stays readable', async () => {
   await page.click('button[aria-label="Toggle theme"]');
   await page.waitForTimeout(400);
   const colors = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, text: getComputedStyle(document.querySelector('.g-text')).color }));
-  eq(colors.bg, 'rgb(20, 20, 22)', 'dark background');
+  eq(colors.bg, 'rgb(19, 19, 22)', 'dark background');
   eq(colors.text, 'rgb(230, 230, 234)', 'light ink');
+  // Every surface switches together: panels and canvas never disagree mid-switch.
+  const panel = await page.evaluate(() => getComputedStyle(document.querySelector('.g-dock')).backgroundColor);
+  assert(panel.includes('28, 28, 33'), `dark toolbar (${panel})`);
+  await page.waitForFunction(() => !document.documentElement.classList.contains('theme-switching'), null, { timeout: 2000 });
   await page.screenshot({ path: join(out, 'dark.png') });
 });
 

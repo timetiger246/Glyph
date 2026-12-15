@@ -40,6 +40,8 @@ export interface AppState {
   /** Smart Write: convert handwriting drawn with the Draw tool into text. */
   smartWrite: boolean;
   smartWriteBusy: boolean;
+  /** Open right-click menu, in screen coordinates. */
+  contextMenu: { x: number; y: number; lockedId?: string; text?: boolean } | null;
   /** Click-to-type point (world coordinates). */
   caret: Point | null;
   title: string;
@@ -69,6 +71,7 @@ export const initialState: AppState = {
   hintDismissed: false,
   smartWrite: false,
   smartWriteBusy: false,
+  contextMenu: null,
   caret: null,
   title: 'Untitled',
   toast: null,

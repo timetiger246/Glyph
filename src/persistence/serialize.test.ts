@@ -21,6 +21,15 @@ describe('project serialization', () => {
     expect(JSON.parse(serializeProject({ title: p.title, elements: p.elements, appState: p.appState }))).toEqual(JSON.parse(json));
   });
 
+  it('keeps locked objects locked and ignores junk lock values', () => {
+    const p = parseProject(JSON.stringify({ type: 'glyph', version: 1, elements: [
+      { type: 'rectangle', width: 10, height: 5, locked: true },
+      { type: 'rectangle', width: 10, height: 5, locked: 'yes' },
+    ] }));
+    expect(p.elements[0].locked).toBe(true);
+    expect(p.elements[1].locked).toBeUndefined();
+  });
+
   it('drops malformed elements instead of failing the file', () => {
     const p = parseProject(JSON.stringify({ type: 'glyph', version: 1, elements: [{ type: 'nope' }, { type: 'line', points: [] }, { type: 'rectangle', x: 'a', width: 10, height: 5 }] }));
     expect(p.elements).toHaveLength(1);

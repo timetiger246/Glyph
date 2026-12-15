@@ -3,13 +3,14 @@
  * the empty-canvas hint.
  */
 import { useEffect, useRef, useState } from 'react';
-import { resetView, resetZoom, setTool, zoomBy, zoomToFit } from '../core/actions';
+import { resetView, resetZoom, setTool, unlockAll, zoomBy, zoomToFit } from '../core/actions';
 import { canRedo, canUndo, getState, redo, resetState, setState, undo, useApp, clearHistory, snapshot, pushHistory } from '../core/store';
 import type { Tool } from '../core/types';
 import { exportProjectFile, openProjectPicker } from '../persistence/files';
 import { setSmartWrite } from '../canvas/smartWrite';
 import { I } from './icons';
 import { LogoMark } from './Logo';
+import { toggleTheme } from './theme';
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 export const MOD = isMac ? '⌘' : 'Ctrl';
@@ -44,12 +45,8 @@ export function ToolDock() {
   const locked = useApp((s) => s.toolLocked);
   return (
     <div className="g-ui g-dock" role="toolbar" aria-label="Tools">
-      <button className={`g-btn sm${locked ? ' on' : ''}`} onClick={() => setState({ toolLocked: !locked })} aria-label="Keep tool active" aria-pressed={locked}>
-        <I.lock open={!locked} />
-        <Tip label={locked ? 'Tool stays active' : 'Keep tool active after drawing'} keys="Q" />
-      </button>
-      <span className="g-sep" />
-      {TOOLS.map((t) => (
+      {TOOLS.map((t, i) => [
+        i === 2 && <span className="g-sep" key="sep" />,
         <button
           key={t.tool}
           className={`g-btn${tool === t.tool ? ' on' : ''}`}
@@ -60,8 +57,13 @@ export function ToolDock() {
         >
           <t.icon />
           <Tip label={t.label} keys={t.key} />
-        </button>
-      ))}
+        </button>,
+      ])}
+      <span className="g-sep" />
+      <button className={`g-btn lock${locked ? ' on' : ''}`} onClick={() => setState({ toolLocked: !locked })} aria-label="Keep tool active" aria-pressed={locked}>
+        <I.pin />
+        <Tip label={locked ? 'Tool stays active' : 'Keep tool active after drawing'} keys="Q" />
+      </button>
     </div>
   );
 }
@@ -94,6 +96,7 @@ function MainMenu({ onClose }: { onClose: () => void }) {
   const grid = useApp((s) => s.grid);
   const wheelZooms = useApp((s) => s.wheelZooms);
   const smartWrite = useApp((s) => s.smartWrite);
+  const anyLocked = useApp((s) => s.elements.some((e) => e.locked));
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -138,6 +141,7 @@ function MainMenu({ onClose }: { onClose: () => void }) {
       {item(<I.grid />, grid ? 'Hide grid' : 'Show grid', () => setState({ grid: !grid }), `${MOD}+'`)}
       {item(<I.mouse />, wheelZooms ? 'Mouse wheel: zoom' : 'Mouse wheel: scroll', () => setState({ wheelZooms: !wheelZooms }))}
       {item(<I.draw />, smartWrite ? 'Smart Write: on' : 'Smart Write: off', () => void setSmartWrite(!smartWrite))}
+      {anyLocked && item(<I.lock open />, 'Unlock everything', unlockAll)}
       {item(<I.keyboard />, 'Keyboard shortcuts', () => setState({ dialog: 'shortcuts' }), '?')}
     </div>
   );
@@ -145,7 +149,6 @@ function MainMenu({ onClose }: { onClose: () => void }) {
 
 export function TopBar() {
   const theme = useApp((s) => s.theme);
-  useApp((s) => s.historyVersion);
   const [menu, setMenu] = useState(false);
   return (
     <>
@@ -160,16 +163,14 @@ export function TopBar() {
         {menu && <MainMenu onClose={() => setMenu(false)} />}
       </div>
       <div className="g-ui g-topbar right">
-        <button className="g-btn" onClick={undo} disabled={!canUndo()} aria-label="Undo">
-          <I.undo />
-          <Tip label="Undo" keys={`${MOD}+Z`} />
-        </button>
-        <button className="g-btn" onClick={redo} disabled={!canRedo()} aria-label="Redo">
-          <I.redo />
-          <Tip label="Redo" keys={`${MOD}+⇧+Z`} />
-        </button>
-        <span className="g-sep" />
-        <button className="g-btn" onClick={() => setState({ theme: theme === 'dark' ? 'light' : 'dark' })} aria-label="Toggle theme">
+        <button
+          className="g-btn"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            toggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+          }}
+          aria-label="Toggle theme"
+        >
           {theme === 'dark' ? <I.sun /> : <I.moon />}
           <Tip label={theme === 'dark' ? 'Light mode' : 'Dark mode'} keys="⇧+Alt+D" />
         </button>
@@ -179,6 +180,26 @@ export function TopBar() {
         </button>
       </div>
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Undo / redo (bottom left, next to zoom)
+// ---------------------------------------------------------------------------
+
+export function HistoryControls() {
+  useApp((s) => s.historyVersion);
+  return (
+    <div className="g-ui g-history">
+      <button className="g-btn sm" onClick={undo} disabled={!canUndo()} aria-label="Undo">
+        <I.undo />
+        <Tip label="Undo" keys={`${MOD}+Z`} />
+      </button>
+      <button className="g-btn sm" onClick={redo} disabled={!canRedo()} aria-label="Redo">
+        <I.redo />
+        <Tip label="Redo" keys={`${MOD}+⇧+Z`} />
+      </button>
+    </div>
   );
 }
 
