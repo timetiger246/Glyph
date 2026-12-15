@@ -1,0 +1,498 @@
+/**
+ * End-to-end tests in a real Chrome, using the real system clipboard
+ * (navigator.clipboard.write + Ctrl+V), real keyboard and mouse input.
+ *
+ *   npm run test:e2e                     (starts Vite automatically)
+ *   CHROME_PATH=/path/to/chrome npm run test:e2e
+ *
+ * Screenshots are written to e2e/output/.
+ */
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const out = join(root, 'e2e', 'output');
+mkdirSync(out, { recursive: true });
+const PORT = 5188;
+const URL = `http://localhost:${PORT}/`;
+
+const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'pipe' });
+let serverLog = '';
+server.stdout.on('data', (d) => (serverLog += d));
+server.stderr.on('data', (d) => (serverLog += d));
+for (let i = 0; ; i++) {
+  try {
+    if ((await fetch(URL)).ok) break;
+  } catch {
+    /* not up yet */
+  }
+  if (i > 150) throw new Error(`Vite did not start (is another Glyph dev server running?)\n${serverLog}`);
+  await new Promise((r) => setTimeout(r, 200));
+}
+
+const executablePath =
+  process.env.CHROME_PATH ||
+  [
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  ].find((p) => existsSync(p));
+const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+const errors = [];
+let context;
+let page;
+
+const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
+let passed = 0;
+const failures = [];
+
+async function test(name, fn) {
+  try {
+    await fresh();
+    await fn();
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    failures.push(name);
+    console.log(`  ✗ ${name}\n      ${err.message.split('\n').join('\n      ')}`);
+    await page.screenshot({ path: join(out, `FAIL-${name.replace(/\W+/g, '-')}.png`) });
+  }
+}
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+function eq(a, b, msg) {
+  const sa = JSON.stringify(a);
+  const sb = JSON.stringify(b);
+  if (sa !== sb) throw new Error(`${msg}\n      expected ${sb}\n      received ${sa}`);
+}
+
+/** Each test gets a brand-new browser profile (empty storage, empty canvas). */
+async function fresh() {
+  await context?.close();
+  context = await browser.newContext({ viewport: { width: 1400, height: 860 } });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: URL.slice(0, -1) });
+  page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(URL);
+  await page.waitForSelector('.g-canvas');
+}
+
+const state = () => page.evaluate(() => window.__glyph.getState());
+const elements = async () => (await state()).elements;
+
+/** Compact view of a doc: "H[2:sub]O" */
+function show(doc) {
+  return doc.paragraphs.map((p) =>
+    p.runs
+      .map((r) => {
+        const f = [r.marks.va, r.marks.b && 'b', r.marks.i && 'i', r.marks.u && 'u', r.marks.color && `color=${r.marks.color}`].filter(Boolean);
+        return f.length ? `[${r.text}:${f.join(',')}]` : r.text;
+      })
+      .join(''),
+  );
+}
+
+/** Puts HTML + plain text on the real system clipboard. */
+async function setClipboard(html, text) {
+  await page.evaluate(
+    async ([h, t]) => {
+      const items = { 'text/plain': new Blob([t], { type: 'text/plain' }) };
+      if (h) items['text/html'] = new Blob([h], { type: 'text/html' });
+      await navigator.clipboard.write([new ClipboardItem(items)]);
+    },
+    [html, text],
+  );
+}
+
+async function readClipboard() {
+  return page.evaluate(async () => {
+    const items = await navigator.clipboard.read();
+    const out = {};
+    for (const it of items) for (const type of it.types) out[type] = await (await it.getType(type)).text();
+    return out;
+  });
+}
+
+const GOOGLE_DOCS = `<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><p dir="ltr" style="line-height:1.38;margin-top:0pt;margin-bottom:0pt;"><span style="font-size:11pt;color:#000000;font-weight:400;vertical-align:baseline;white-space:pre-wrap;">The molecular formula is H</span><span style="font-size:0.6em;color:#000000;font-weight:400;vertical-align:sub;white-space:pre-wrap;">2</span><span style="font-size:11pt;color:#000000;font-weight:400;vertical-align:baseline;white-space:pre-wrap;">SO</span><span style="font-size:0.6em;color:#000000;font-weight:400;vertical-align:sub;white-space:pre-wrap;">4</span><span style="font-size:11pt;color:#000000;font-weight:400;vertical-align:baseline;white-space:pre-wrap;">, and the sulfate ion is SO</span><span style="font-size:0.6em;color:#000000;font-weight:400;vertical-align:sub;white-space:pre-wrap;">4</span><span style="font-size:0.6em;color:#000000;font-weight:400;vertical-align:super;white-space:pre-wrap;">2−</span><span style="font-size:11pt;color:#000000;font-weight:400;vertical-align:baseline;white-space:pre-wrap;">.</span></p></b>`;
+const SULFATE = ['The molecular formula is H[2:sub]SO[4:sub], and the sulfate ion is SO[4:sub][2−:sup].'];
+
+console.log('\nGlyph end-to-end tests\n');
+
+await test('click anywhere and type creates an editable text box', async () => {
+  await page.mouse.click(500, 400);
+  await page.keyboard.type('Hello world');
+  const els = await elements();
+  eq(els.length, 1, 'one element');
+  eq(show(els[0].doc), ['Hello world'], 'text');
+  assert((await state()).editingId === els[0].id, 'editing');
+  await page.keyboard.press('Escape');
+  assert((await state()).editingId === null, 'escape ends editing');
+});
+
+await test('pasting Google Docs HTML onto the canvas keeps subscripts and superscripts', async () => {
+  await setClipboard(GOOGLE_DOCS, 'The molecular formula is H2SO4, and the sulfate ion is SO42−.');
+  await page.mouse.move(300, 300);
+  await page.keyboard.press(`${MOD}+V`);
+  const els = await elements();
+  eq(els.length, 1, 'new text box');
+  eq(show(els[0].doc), SULFATE, 'formatting preserved');
+  // Rendered as real smaller, offset glyphs.
+  const geom = await page.evaluate(() => {
+    const sub = document.querySelector('.g-text .m-sub');
+    const sup = document.querySelector('.g-text .m-sup');
+    const base = sub.previousElementSibling;
+    const r = (e) => e.getBoundingClientRect();
+    return { subFs: parseFloat(getComputedStyle(sub).fontSize), baseFs: parseFloat(getComputedStyle(base).fontSize), subBottom: r(sub).bottom, baseBottom: r(base).bottom, supTop: r(sup).top, baseTop: r(base).top };
+  });
+  assert(geom.subFs < geom.baseFs * 0.8, `subscript is smaller (${geom.subFs} vs ${geom.baseFs})`);
+  assert(geom.subBottom > geom.baseBottom, 'subscript sits below the baseline');
+  assert(geom.supTop < geom.baseTop, 'superscript is raised');
+  await page.screenshot({ path: join(out, 'paste-google-docs.png') });
+});
+
+await test('pasting Unicode scientific notation as plain text is preserved exactly', async () => {
+  const samples = 'H₂SO₄\nCa(OH)₂\n10⁻³\nx² + y² = z²\nSO₄²⁻\n2H₂ + O₂ → 2H₂O\nλ = h/p\nE = hc/λ';
+  await setClipboard(null, samples);
+  await page.keyboard.press(`${MOD}+V`);
+  const els = await elements();
+  eq(show(els[0].doc), samples.split('\n'), 'unicode preserved');
+});
+
+await test('pasting inside an existing text box inserts at the caret with formatting', async () => {
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('Acid:  is strong');
+  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowLeft');
+  await setClipboard('<p>H<sub>2</sub>SO<sub>4</sub></p>', 'H2SO4');
+  await page.keyboard.press(`${MOD}+V`);
+  await page.keyboard.type('!');
+  const els = await elements();
+  eq(els.length, 1, 'no new box');
+  eq(show(els[0].doc), ['Acid: H[2:sub]SO[4!:sub] is strong'], 'inserted at caret (typing continues the subscript)');
+});
+
+await test('selecting characters and applying sub/superscript affects only them', async () => {
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('Ca2+ and x2');
+  // Select "2+" (positions 2..4)
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.up('Shift');
+  await page.keyboard.press(`${MOD}+.`);
+  await page.keyboard.press('End');
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.up('Shift');
+  await page.click('button[aria-label="Superscript"]');
+  await page.keyboard.press('Home');
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.up('Shift');
+  await page.keyboard.press(`${MOD}+B`);
+  const els = await elements();
+  eq(show(els[0].doc), ['[Ca:b][2+:sup] and x[2:sup]'], 'mixed formatting');
+});
+
+await test('toggling a format with a collapsed caret applies to the next typed text', async () => {
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('H');
+  await page.keyboard.press(`${MOD}+,`);
+  await page.keyboard.type('2');
+  await page.keyboard.press(`${MOD}+,`);
+  await page.keyboard.type('O');
+  eq(show((await elements())[0].doc), ['H[2:sub]O'], 'pending marks');
+});
+
+await test('Enter, Backspace across lines and editor undo keep formatting', async () => {
+  await setClipboard('<p>x<sup>2</sup> + y<sup>2</sup></p>', 'x2 + y2');
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('a');
+  await page.keyboard.press(`${MOD}+V`);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('next');
+  eq(show((await elements())[0].doc), ['ax[2:sup] + y[2:sup]', '[next:sup]'.replace('[next:sup]', '[next:sup]')], 'enter keeps caret marks');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Backspace');
+  eq(show((await elements())[0].doc)[0], 'ax[2:sup] + y[2:sup][next:sup]'.replace('[2:sup][next:sup]', '[2next:sup]'), 'backspace merges lines');
+  await page.keyboard.press(`${MOD}+Z`);
+  eq((await elements())[0].doc.paragraphs.length, 2, 'undo restores the line');
+});
+
+await test('formatting survives saving and reopening (autosave + reload)', async () => {
+  await setClipboard(GOOGLE_DOCS, 'x');
+  await page.keyboard.press(`${MOD}+V`);
+  const before = await elements();
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.waitForSelector('.g-text .m-sub');
+  const after = await elements();
+  eq(show(after[0].doc), SULFATE, 'doc after reload');
+  eq([after[0].x, after[0].y], [before[0].x, before[0].y], 'position after reload');
+});
+
+await test('copying a text box puts sub/sup HTML on the system clipboard and pasting duplicates it', async () => {
+  await setClipboard(GOOGLE_DOCS, 'x');
+  await page.keyboard.press(`${MOD}+V`);
+  await page.keyboard.press(`${MOD}+C`);
+  const clip = await readClipboard();
+  assert(clip['text/html']?.includes('<sub>2</sub>'), 'clipboard HTML has <sub>');
+  assert(clip['text/plain']?.includes('H2SO4'), 'clipboard plain text');
+  await page.mouse.move(700, 600);
+  await page.keyboard.press(`${MOD}+V`);
+  const els = await elements();
+  eq(els.length, 2, 'duplicated');
+  eq(show(els[1].doc), SULFATE, 'duplicate keeps formatting');
+  assert(els[1].id !== els[0].id, 'new id');
+});
+
+await test('copying part of a text box and pasting into another keeps formatting', async () => {
+  await setClipboard('<p>Ion: SO<sub>4</sub><sup>2−</sup> done</p>', 'x');
+  await page.mouse.move(300, 200);
+  await page.keyboard.press(`${MOD}+V`);
+  await page.keyboard.press('Enter'); // edit selected box
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.down('Shift');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.up('Shift');
+  await page.keyboard.press(`${MOD}+C`);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(400, 500);
+  await page.keyboard.type('=');
+  await page.keyboard.press(`${MOD}+V`);
+  const els = await elements();
+  eq(show(els[1].doc), ['=SO[4:sub][2−:sup]'], 'partial copy');
+});
+
+await test('text box auto-resizes, wraps when given a width, and is movable', async () => {
+  await page.mouse.click(300, 300);
+  await page.keyboard.type('short');
+  const w1 = (await elements())[0].width;
+  await page.keyboard.type(' and now considerably longer');
+  const w2 = (await elements())[0].width;
+  assert(w2 > w1 * 3, `grows with content (${w1} -> ${w2})`);
+  await page.keyboard.press('Escape');
+  // Drag the east handle to set a wrapping width.
+  const e = await page.locator('[data-handle="e"]').boundingBox();
+  await page.mouse.move(e.x + e.width / 2, e.y + e.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(e.x - w2 / 2, e.y + 4, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  const el = (await elements())[0];
+  eq(el.widthMode, 'fixed', 'fixed width');
+  assert(el.height > 40, `wrapped to multiple lines (height ${el.height})`);
+  // Move it.
+  const box = await page.locator('.g-text').boundingBox();
+  await page.mouse.move(box.x + 10, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 110, box.y + 60, { steps: 5 });
+  await page.mouse.up();
+  const moved = (await elements())[0];
+  assert(Math.abs(moved.x - el.x - 100) < 2 && Math.abs(moved.y - el.y - 50) < 2, 'moved');
+  await page.keyboard.press(`${MOD}+Z`);
+  assert(Math.abs((await elements())[0].x - el.x) < 0.01, 'undo move');
+});
+
+await test('zooming toward the cursor keeps the point under the cursor fixed; text stays editable', async () => {
+  await page.mouse.click(600, 400);
+  await page.keyboard.type('H');
+  await page.keyboard.press(`${MOD}+,`);
+  await page.keyboard.type('2');
+  await page.keyboard.press('Escape');
+  const before = await page.locator('.g-text').boundingBox();
+  await page.mouse.move(before.x, before.y);
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(50);
+  const s = await state();
+  assert(s.viewport.zoom > 1.5, `zoomed in (${s.viewport.zoom})`);
+  const after = await page.locator('.g-text').boundingBox();
+  assert(Math.abs(after.x - before.x) < 2 && Math.abs(after.y - before.y) < 2, 'anchor fixed');
+  await page.screenshot({ path: join(out, 'zoomed-text.png') });
+  // Edit while zoomed: double-click the text and type.
+  await page.mouse.dblclick(after.x + after.width - 2, after.y + after.height / 2);
+  await page.keyboard.press('End');
+  await page.keyboard.press(`${MOD}+,`);
+  await page.keyboard.type('O');
+  eq(show((await elements())[0].doc), ['H[2:sub]O'], 'edited while zoomed');
+  // Trackpad-style pan (small deltas) moves the view.
+  await page.keyboard.press('Escape');
+  const vx = (await state()).viewport.x;
+  await page.mouse.wheel(30, 0);
+  assert((await state()).viewport.x !== vx, 'trackpad pan');
+});
+
+await test('space + drag pans the canvas', async () => {
+  const v0 = (await state()).viewport;
+  await page.mouse.move(500, 500);
+  await page.keyboard.down('Space');
+  await page.mouse.down();
+  await page.mouse.move(600, 560, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('Space');
+  const v1 = (await state()).viewport;
+  eq([Math.round(v1.x - v0.x), Math.round(v1.y - v0.y)], [100, 60], 'panned');
+  eq((await elements()).length, 0, 'no text box created by space');
+});
+
+await test('shapes: draw, select, resize, rotate, layer, delete, undo/redo', async () => {
+  await page.keyboard.press('r');
+  await page.mouse.move(300, 200);
+  await page.mouse.down();
+  await page.mouse.move(500, 320, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.press('o');
+  await page.mouse.move(450, 250);
+  await page.mouse.down();
+  await page.mouse.move(600, 400, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.press('a');
+  await page.mouse.move(700, 200);
+  await page.mouse.down();
+  await page.mouse.move(900, 300, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.press('p');
+  await page.mouse.move(700, 400);
+  await page.mouse.down();
+  for (let i = 0; i < 20; i++) await page.mouse.move(700 + i * 8, 400 + Math.sin(i / 3) * 30);
+  await page.mouse.up();
+  let els = await elements();
+  eq(els.map((e) => e.type), ['rectangle', 'ellipse', 'arrow', 'draw'], 'created');
+  assert(Math.abs(els[0].width - 200) < 1 && Math.abs(els[0].height - 120) < 1, 'rect size');
+  // Select the rectangle by its edge and resize from the SE corner.
+  await page.keyboard.press('v');
+  await page.mouse.click(300, 260);
+  eq((await state()).selectedIds, [els[0].id], 'rect selected');
+  const se = await page.locator('[data-handle="se"]').boundingBox();
+  await page.mouse.move(se.x + 4, se.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(se.x + 54, se.y + 34, { steps: 4 });
+  await page.mouse.up();
+  els = await elements();
+  assert(Math.abs(els[0].width - 250) < 2 && Math.abs(els[0].height - 150) < 2, `resized (${els[0].width}x${els[0].height})`);
+  // Rotate.
+  const rot = await page.locator('[data-handle="rotate"]').boundingBox();
+  await page.mouse.move(rot.x + 5, rot.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(rot.x + 200, rot.y + 120, { steps: 5 });
+  await page.mouse.up();
+  assert(Math.abs((await elements())[0].angle) > 0.3, 'rotated');
+  // Bring to front.
+  await page.keyboard.press(`${MOD}+Shift+BracketRight`);
+  eq((await elements()).at(-1).type, 'rectangle', 'brought to front');
+  // Marquee select all, delete, undo, redo.
+  await page.mouse.move(260, 110);
+  await page.mouse.down();
+  await page.mouse.move(1000, 640, { steps: 6 });
+  await page.mouse.up();
+  eq((await state()).selectedIds.length, 4, 'marquee selects all');
+  await page.screenshot({ path: join(out, 'shapes.png') });
+  await page.keyboard.press('Delete');
+  eq((await elements()).length, 0, 'deleted');
+  await page.keyboard.press(`${MOD}+Z`);
+  eq((await elements()).length, 4, 'undo delete');
+  await page.keyboard.press(`${MOD}+Shift+Z`);
+  eq((await elements()).length, 0, 'redo delete');
+});
+
+await test('eraser removes what it touches', async () => {
+  await page.keyboard.press('l');
+  await page.mouse.move(300, 300);
+  await page.mouse.down();
+  await page.mouse.move(500, 300, { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.press('e');
+  await page.mouse.move(400, 250);
+  await page.mouse.down();
+  await page.mouse.move(400, 350, { steps: 6 });
+  await page.mouse.up();
+  eq((await elements()).length, 0, 'erased');
+});
+
+await test('export project JSON and import it back without losing formatting', async () => {
+  await setClipboard(GOOGLE_DOCS, 'x');
+  await page.keyboard.press(`${MOD}+V`);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${MOD}+S`)]);
+  const path = await download.path();
+  const json = JSON.parse(await (await import('node:fs/promises')).readFile(path, 'utf8'));
+  eq(json.type, 'glyph', 'format');
+  eq(show(json.elements[0].doc), SULFATE, 'saved structurally');
+  // Clear, then import via the file chooser.
+  await page.keyboard.press(`${MOD}+A`);
+  await page.keyboard.press('Delete');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press(`${MOD}+O`)]);
+  await chooser.setFiles(path);
+  await page.waitForFunction(() => window.__glyph.getState().elements.length === 1);
+  eq(show((await elements())[0].doc), SULFATE, 'imported');
+});
+
+await test('PNG export renders text and shapes', async () => {
+  await setClipboard(GOOGLE_DOCS, 'x');
+  await page.keyboard.press(`${MOD}+V`);
+  await page.keyboard.press('r');
+  await page.mouse.move(100, 500);
+  await page.mouse.down();
+  await page.mouse.move(300, 600, { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.press('Escape'); // export everything, not just the new rectangle
+  await page.keyboard.press(`${MOD}+Shift+E`);
+  await page.waitForSelector('.g-export-preview canvas');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('text=Download PNG')]);
+  const buf = await (await import('node:fs/promises')).readFile(await download.path());
+  assert(buf.subarray(1, 4).toString() === 'PNG', 'is a PNG');
+  const { width, height } = { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  assert(width > 400 && height > 200, `reasonable size ${width}x${height}`);
+  await (await import('node:fs/promises')).writeFile(join(out, 'export.png'), buf);
+});
+
+await test('dark mode toggles and text stays readable', async () => {
+  await setClipboard(GOOGLE_DOCS, 'x');
+  await page.keyboard.press(`${MOD}+V`);
+  await page.click('button[aria-label="Toggle theme"]');
+  await page.waitForTimeout(400);
+  const colors = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, text: getComputedStyle(document.querySelector('.g-text')).color }));
+  eq(colors.bg, 'rgb(20, 20, 22)', 'dark background');
+  eq(colors.text, 'rgb(230, 230, 234)', 'light ink');
+  await page.screenshot({ path: join(out, 'dark.png') });
+});
+
+await test('many objects: panning stays responsive', async () => {
+  await page.evaluate(() => {
+    const els = [];
+    for (let i = 0; i < 2000; i++) {
+      els.push({ id: 'r' + i, type: 'rectangle', x: (i % 50) * 90, y: Math.floor(i / 50) * 70, width: 70, height: 50, angle: 0, opacity: 1, strokeColor: 'ink', fillColor: 'blue', fillStyle: 'tint', strokeWidth: 2, strokeStyle: 'solid', roundness: 'round' });
+    }
+    window.__glyph.setState({ elements: els });
+  });
+  const ms = await page.evaluate(async () => {
+    const t0 = performance.now();
+    for (let i = 0; i < 60; i++) {
+      const v = window.__glyph.getState().viewport;
+      window.__glyph.setState({ viewport: { ...v, x: v.x - 15, y: v.y - 10 } });
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return (performance.now() - t0) / 60;
+  });
+  const rendered = await page.evaluate(() => document.querySelectorAll('.g-el').length);
+  assert(rendered < 2000, `culling limits DOM nodes (${rendered} of 2000)`);
+  assert(ms < 40, `average frame ${ms.toFixed(1)}ms`);
+  console.log(`      (avg ${ms.toFixed(1)}ms per pan frame, ${rendered} nodes rendered)`);
+});
+
+await browser.close();
+server.kill();
+console.log(`\n${passed} passed, ${failures.length} failed`);
+if (errors.length) console.log('Page errors:\n  ' + errors.join('\n  '));
+process.exit(failures.length || errors.length ? 1 : 0);

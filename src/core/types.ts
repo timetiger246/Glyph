@@ -1,0 +1,81 @@
+import type { RichDoc } from '../richtext/model';
+
+export type Point = { x: number; y: number };
+
+export type Tool = 'select' | 'hand' | 'text' | 'rectangle' | 'ellipse' | 'arrow' | 'line' | 'draw' | 'eraser';
+
+export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
+export type FillStyle = 'none' | 'tint' | 'solid';
+export type FontFamily = 'sans' | 'serif' | 'mono';
+export type Roundness = 'sharp' | 'round';
+
+interface BaseElement {
+  id: string;
+  /** Top-left of the unrotated bounding box, in world units. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Rotation in radians around the box centre. */
+  angle: number;
+  opacity: number;
+  locked?: boolean;
+}
+
+export interface ShapeStyle {
+  strokeColor: string;
+  fillColor: string;
+  fillStyle: FillStyle;
+  strokeWidth: number;
+  strokeStyle: StrokeStyle;
+}
+
+export interface RectangleElement extends BaseElement, ShapeStyle {
+  type: 'rectangle';
+  roundness: Roundness;
+}
+
+export interface EllipseElement extends BaseElement, ShapeStyle {
+  type: 'ellipse';
+}
+
+/** Lines and arrows: points are relative to (x, y) and normalised so the bbox starts at 0,0. */
+export interface LinearElement extends BaseElement, ShapeStyle {
+  type: 'line' | 'arrow';
+  points: Point[];
+  startArrow: boolean;
+  endArrow: boolean;
+}
+
+export interface FreedrawElement extends BaseElement, ShapeStyle {
+  type: 'draw';
+  points: Point[];
+}
+
+export interface TextElement extends BaseElement {
+  type: 'text';
+  doc: RichDoc;
+  fontSize: number;
+  fontFamily: FontFamily;
+  color: string;
+  /** auto: the box grows with its content; fixed: width is set and text wraps. */
+  widthMode: 'auto' | 'fixed';
+}
+
+export type GlyphElement = RectangleElement | EllipseElement | LinearElement | FreedrawElement | TextElement;
+export type ElementType = GlyphElement['type'];
+
+export interface Viewport {
+  /** Screen = world * zoom + (x, y). */
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export interface StyleDefaults extends ShapeStyle {
+  roundness: Roundness;
+  fontSize: number;
+  fontFamily: FontFamily;
+  textColor: string;
+  opacity: number;
+}

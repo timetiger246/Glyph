@@ -1,0 +1,91 @@
+# Glyph
+
+An infinite canvas for thinking, learning, and creating, with a rich-text system built for scientific notation.
+
+Copy text from a website, Google Docs, Word, a PDF, a textbook or an AI chat, press <kbd>Ctrl</kbd>+<kbd>V</kbd>, and it lands on the canvas as a text box with its subscripts, superscripts and formatting still in place: H₂SO₄, Ca²⁺, SO₄²⁻, 10⁻³, x² + y² = z².
+
+## Getting started
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm test             # unit tests (clipboard parsing, rich text, serialization, geometry)
+npm run test:e2e     # end-to-end tests in real Chrome with the real system clipboard
+npm run build        # type-check and production build into dist/
+```
+
+`test:e2e` looks for Chrome or Chromium in the usual places; set `CHROME_PATH` to point at another one. Stop any other `npm run dev` for this project first. Screenshots land in `e2e/output/`.
+
+## Using Glyph
+
+- **Typing:** click anywhere and start typing. You can also double-click, or use the Text tool (<kbd>T</kbd>).
+- **Pasting:** <kbd>Ctrl</kbd>+<kbd>V</kbd> on the canvas creates a new text box. Inside a text box it inserts at the caret. Copied Glyph objects are duplicated. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes without formatting.
+- **Formatting:** select characters and use the floating toolbar, or <kbd>Ctrl</kbd>+<kbd>B</kbd>/<kbd>I</kbd>/<kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>,</kbd> for subscript and <kbd>Ctrl</kbd>+<kbd>.</kbd> for superscript. The toolbar also covers font, size, colour, alignment and a symbol picker (Greek, chemistry, math).
+- **Format science** (flask button, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>): turns plain-text notation such as `H2SO4`, `Ca2+`, `SO42-`, `x^2`, `10^-3`, `x_1` and `->` into real sub/superscripts and symbols. It only runs when you ask for it; pasted text is never altered.
+- **Drawing:** rectangle, ellipse, arrow, line, freehand and eraser. Objects can be moved, resized, rotated, multi-selected, layered, recoloured, duplicated (Alt-drag) and deleted.
+- **Navigation:** scroll or pinch to zoom toward the cursor (switch the mouse wheel to scrolling in the menu). Pan with a trackpad, <kbd>Space</kbd>+drag, the middle mouse button or the Hand tool (<kbd>H</kbd>).
+- **Saving:** work autosaves in the browser and is restored on reopen. <kbd>Ctrl</kbd>+<kbd>S</kbd> downloads a `.glyph` project file (JSON), <kbd>Ctrl</kbd>+<kbd>O</kbd> opens one, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> exports a PNG.
+- Press <kbd>?</kbd> for all shortcuts.
+
+## Architecture
+
+Vite + React + TypeScript. The only runtime dependencies are React and React DOM.
+
+```
+src/
+  richtext/        the text system (framework-free, unit-tested)
+    model.ts       RichDoc = paragraphs -> runs -> { text, marks }; pure operations
+    clipboard.ts   text/html + text/plain -> RichDoc (Docs, Word, web, KaTeX, MathJax, MathML, Wikipedia)
+    science.ts     on-demand "Format science" and a small LaTeX converter
+    html.ts        RichDoc -> clean HTML for copying out of Glyph
+    dom.ts         RichDoc <-> DOM rendering and selection mapping
+  core/            store, undo history, geometry, element factories, colours, actions
+  canvas/          Canvas (pointer/wheel/keyboard), element views, text editor, selection overlay, clipboard
+  persistence/     project format + validation, autosave, file import/export, PNG export
+  ui/              top bar, tool dock, panels, text toolbar, dialogs, shortcuts
+```
+
+### Rich text
+
+Text is never stored as one plain string. A text box holds a `RichDoc`:
+
+```json
+{ "paragraphs": [{ "align": "left", "runs": [
+  { "text": "H", "marks": {} },
+  { "text": "2", "marks": { "va": "sub" } },
+  { "text": "SO", "marks": {} },
+  { "text": "4", "marks": { "va": "sub" } }
+]}]}
+```
+
+Marks are `b`, `i`, `u`, `s`, `code`, `va` (`sub`/`sup`), `color` and `size`. Every edit goes through pure model functions (`insertFragment`, `deleteRange`, `applyMarks`, `splitParagraph`…), and the DOM is re-rendered from the model. Only the paragraphs that changed are re-rendered, so the caret and spellcheck stay stable. The editor intercepts `beforeinput` (typing, Enter, delete, paste, drop, undo). Only IME composition is left to the browser, and it is read back into the model when composition ends. This is why formatting survives editing, moving, resizing, copy/paste, saving and reopening.
+
+### Clipboard
+
+`parseClipboard` prefers HTML when it carries formatting and falls back to plain text otherwise. It detects `<sub>`/`<sup>`, `vertical-align: sub|super` (Google Docs, Word), bold/italic/underline from tags and CSS (including Google Docs' `font-weight:normal` wrapper), meaningful colours (neutral greys and blacks are dropped so text stays readable in dark mode), lists, tables and `pre` whitespace. It reads MathML from KaTeX/MathJax (used by AI chat apps) and from Wikipedia, and LaTeX from equation-image alt text. Unicode sub/superscripts are kept byte for byte, with no NFKC normalisation.
+
+**Sanitisation:** clipboard HTML is parsed with `DOMParser` into an inert document. Only text and whitelisted marks are extracted, and nothing from the clipboard is ever inserted into the page. Scripts, event handlers, images and links therefore cannot run.
+
+When copying out of Glyph, the clipboard gets clean `<sub>`/`<sup>` HTML (so Google Docs and Word keep the notation), plain text, and a lossless embedded copy for pasting back into Glyph.
+
+### Canvas
+
+Elements are absolutely positioned DOM nodes (SVG for shapes, DOM for text) inside one transformed "world" layer, so text stays crisp and selectable at any zoom. Off-screen elements are culled, and re-culling happens only when the view leaves the rendered area. Hit-testing is geometric (`core/geometry.ts`): unfilled shapes are hit only near their outline, so you can click inside a frame to type a label. Undo/redo snapshots the immutable elements array, which shares structure between snapshots and stays cheap.
+
+### PNG export
+
+Shapes are drawn from the same SVG path data used on screen (via `Path2D`). Text is laid out by the browser in an off-screen copy of the text box, and each fragment is painted at the exact position the browser chose. Exported sub/superscripts, wrapping and mixed fonts therefore match the canvas.
+
+## Project file format
+
+```json
+{
+  "type": "glyph",
+  "version": 1,
+  "title": "Chemistry notes",
+  "elements": [ /* text, rectangle, ellipse, line, arrow, draw */ ],
+  "appState": { "viewport": { "x": 0, "y": 0, "zoom": 1 }, "grid": true, "theme": "light", "style": { } }
+}
+```
+
+Loading validates every element and drops anything malformed rather than rejecting the whole file.
