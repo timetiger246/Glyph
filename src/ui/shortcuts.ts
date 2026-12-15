@@ -5,6 +5,7 @@ import {
   deleteSelected, duplicateSelected, endEditing, lockElements, nudgeSelected, reorder, resetView, resetZoom, selectAll, setTool,
   startEditing, toggleLockSelected, zoomBy, zoomToFit, groupSelected, ungroupSelected } from '../core/actions';
 import { getState, redo, setState, undo } from '../core/store';
+import { createBoard } from '../persistence/storage';
 import type { Tool } from '../core/types';
 import { copySelection, handleCanvasPaste } from '../canvas/appClipboard';
 import { runClearFormatting, runFormatScience, toggleMark } from '../canvas/textCommands';
@@ -67,6 +68,8 @@ export const COMMANDS: Record<string, () => void> = {
   'view.settings': () => setState({ dialog: 'settings' }),
   'file.save': exportProjectFile,
   'file.open': openProjectPicker,
+  'file.newBoard': () => createBoard(),
+  'file.boards': () => setState({ boardsOpen: !getState().boardsOpen }),
   'file.export': () => setState({ dialog: 'export' }),
 };
 

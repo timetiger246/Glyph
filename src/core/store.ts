@@ -35,6 +35,8 @@ export interface AppState {
   style: StyleDefaults;
   theme: Theme;
   grid: boolean;
+  /** The board list popover is open. */
+  boardsOpen: boolean;
   paper: Paper;
   wheelZooms: boolean;
   /** The welcome hint is shown until the first click on the canvas, then never again. */
@@ -77,6 +79,7 @@ export const initialState: AppState = {
   style: DEFAULT_STYLE,
   theme: 'light',
   grid: true,
+  boardsOpen: false,
   paper: 'dots',
   wheelZooms: true,
   hintDismissed: false,

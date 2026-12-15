@@ -69,6 +69,12 @@ export const I = {
       <rect x="13" y="13" width="8" height="8" rx="1.5" />
     </Icon>
   ),
+  boards: () => (
+    <Icon>
+      <rect x="4" y="7" width="13" height="13" rx="2" />
+      <path d="M8 4h10a2 2 0 0 1 2 2v10" />
+    </Icon>
+  ),
   eraser: () => (
     <Icon>
       <path d="M8.5 19.5h11M4.9 14.6l8.5-8.5a2 2 0 012.8 0l3.2 3.2a2 2 0 010 2.8L13 18.5a3 3 0 01-4.2 0l-3.9-3.9z" />

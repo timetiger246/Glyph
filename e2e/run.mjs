@@ -888,6 +888,65 @@ await test('groups: Ctrl+G groups, a click picks up the whole group, copies get 
   eq((await state()).selectedIds.length, 1, 'now selects just one');
 });
 
+await test('multiple boards: create, switch, rename, delete, and upgrade from one board', async () => {
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('Biology');
+  await page.keyboard.press('Escape');
+  await page.fill('.g-title', 'Bio notes');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await page.click('.g-boards-btn');
+  await page.click('.g-boards >> text=New board');
+  eq((await elements()).length, 0, 'new board is empty');
+  eq((await state()).title, 'Untitled', 'new board title');
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('Chemistry');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.click('.g-boards-btn');
+  const names = await page.$$eval('.g-board-name', (els) => els.map((e) => e.textContent));
+  eq(names, ['Untitled', 'Bio notes'], 'both boards listed, newest first');
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(out, 'boards.png') });
+  await page.click('.g-board-open:has-text("Bio notes")');
+  eq(await page.locator('.g-boards').count(), 0, 'list closes');
+  eq((await state()).title, 'Bio notes', 'switched');
+  eq(show((await elements())[0].doc), ['Biology'], 'its content came back');
+  // Rename the other board from the list.
+  await page.click('.g-boards-btn');
+  await page.hover('.g-board-row:has-text("Untitled")');
+  await page.click('[aria-label="Rename Untitled"]');
+  await page.fill('.g-board-name-input', 'Chem');
+  await page.keyboard.press('Enter');
+  eq(await page.$$eval('.g-board-name', (els) => els.map((e) => e.textContent).sort()), ['Bio notes', 'Chem'], 'renamed');
+  // Everything survives a reload.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  eq((await state()).title, 'Bio notes', 'reopens the last board');
+  await page.keyboard.press('Alt+B');
+  await page.click('.g-board-open:has-text("Chem")');
+  eq(show((await elements())[0].doc), ['Chemistry'], 'renamed board kept its content');
+  // Deleting the open board asks first, then opens another.
+  await page.click('.g-boards-btn');
+  await page.hover('.g-board-row:has-text("Chem")');
+  await page.click('[aria-label="Delete Chem"]');
+  await page.click('.g-board-row.confirm .g-danger-btn');
+  eq((await state()).title, 'Bio notes', 'moved to the remaining board');
+  eq(await page.$$eval('.g-board-name', (els) => els.map((e) => e.textContent)), ['Bio notes'], 'one board left');
+  eq(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('glyph:board:')).length), 1, 'storage cleaned up');
+  // A save from before boards existed becomes the first board.
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('glyph:project:v1', JSON.stringify({ type: 'glyph', version: 1, title: 'Old work', elements: [], appState: { viewport: { x: 0, y: 0, zoom: 1 }, grid: true, theme: 'light' } }));
+  });
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  eq((await state()).title, 'Old work', 'old save opened');
+  eq(await page.evaluate(() => localStorage.getItem('glyph:project:v1')), null, 'moved into the board list');
+});
+
 await test('eraser removes what it touches', async () => {
   await page.keyboard.press('l');
   await page.mouse.move(300, 300);

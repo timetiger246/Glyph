@@ -4,9 +4,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { resetView, resetZoom, setTool, unlockAll, zoomBy, zoomToFit } from '../core/actions';
-import { canRedo, canUndo, getState, redo, resetState, setState, undo, useApp, clearHistory, snapshot, pushHistory } from '../core/store';
+import { canRedo, canUndo, redo, setState, undo, useApp } from '../core/store';
 import type { Tool, Paper } from '../core/types';
 import { exportProjectFile, openProjectPicker } from '../persistence/files';
+import { createBoard, useBoards } from '../persistence/storage';
+import { BoardsMenu } from './Boards';
 import { I } from './icons';
 import { LogoMark } from './Logo';
 import { pickTheme } from './theme';
@@ -83,6 +85,18 @@ export function ToolDock() {
 // ---------------------------------------------------------------------------
 // Top bar
 // ---------------------------------------------------------------------------
+
+function BoardsButton() {
+  const open = useApp((s) => s.boardsOpen);
+  const n = useBoards().boards.length;
+  return (
+    <button className={`g-btn g-boards-btn${open ? ' on' : ''}`} onClick={() => setState({ boardsOpen: !open })} aria-label="Boards" aria-expanded={open}>
+      <I.boards />
+      {n > 1 && <span className="g-boards-count">{n}</span>}
+      <Tip label="All boards" keys={keysFor('file.boards')} />
+    </button>
+  );
+}
 
 function TitleInput() {
   const title = useApp((s) => s.title);
@@ -172,14 +186,8 @@ function MainMenu({ onClose }: { onClose: () => void }) {
   );
   return (
     <div className="g-menu" ref={ref} role="menu">
-      {item(<I.plusDoc />, 'New canvas', () => {
-        const s = getState();
-        if (s.elements.length && !window.confirm('Start a new canvas? Export first if you want to keep this one.')) return;
-        const before = snapshot();
-        resetState({ theme: s.theme, wheelZooms: s.wheelZooms, hintDismissed: true, viewport: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 } });
-        clearHistory();
-        pushHistory(before);
-      })}
+      {item(<I.plusDoc />, 'New board', () => createBoard(), keysFor('file.newBoard'))}
+      {item(<I.boards />, 'All boards…', () => setState({ boardsOpen: true }), keysFor('file.boards'))}
       {item(<I.upload />, 'Open project…', openProjectPicker, `${MOD}+O`)}
       {item(<I.download />, 'Save project file', exportProjectFile, `${MOD}+S`)}
       {item(<I.image />, 'Export PNG or PDF…', () => setState({ dialog: 'export' }), `${MOD}+⇧+E`)}
@@ -207,7 +215,9 @@ export function TopBar() {
           <LogoMark size={20} />
         </span>
         <TitleInput />
+        <BoardsButton />
         {menu && <MainMenu onClose={() => setMenu(false)} />}
+        <BoardsMenu />
       </div>
       <div className="g-ui g-topbar right">
         <div className="g-theme-switch" role="radiogroup" aria-label="Theme">

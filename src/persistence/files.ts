@@ -1,6 +1,6 @@
 import { getState, toast } from '../core/store';
 import { parseProject, ProjectError, serializeProject } from './serialize';
-import { loadProjectIntoState, projectFromState, saveNow } from './storage';
+import { createBoard, projectFromState } from './storage';
 
 export function safeFileName(title: string, ext: string) {
   const base = title.trim().replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) || 'glyph';
@@ -28,9 +28,9 @@ export async function importProjectFile(file: File) {
   try {
     const text = await file.text();
     const project = parseProject(text);
-    loadProjectIntoState(project);
-    saveNow();
-    toast(`Opened “${project.title}”`);
+    // Opened files become a new board, so nothing on the current one is replaced.
+    createBoard(project);
+    toast(`Opened “${project.title}” as a new board`);
   } catch (err) {
     toast(err instanceof ProjectError ? err.message : 'Could not open that file.', 4000);
   }

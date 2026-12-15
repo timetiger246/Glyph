@@ -68,6 +68,8 @@ export const ACTIONS: ActionDef[] = [
   { id: 'view.settings', label: 'Settings', group: 'View', defaults: [], scope: 'canvas' },
 
   { id: 'file.save', label: 'Save project file', group: 'File', defaults: ['Mod+S'], scope: 'both' },
+  { id: 'file.newBoard', label: 'New board', group: 'File', defaults: ['Alt+N'], scope: 'canvas' },
+  { id: 'file.boards', label: 'All boards', group: 'File', defaults: ['Alt+B'], scope: 'canvas' },
   { id: 'file.open', label: 'Open project', group: 'File', defaults: ['Mod+O'], scope: 'both' },
   { id: 'file.export', label: 'Export PNG or PDF', group: 'File', defaults: ['Mod+Shift+E'], scope: 'both' },
 ];

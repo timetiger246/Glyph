@@ -1567,3 +1567,85 @@ kbd {
   color: var(--text-3);
 }
 .g-setting .g-paper-pick { padding: 0; min-width: 300px; }
+
+/* ---------------------------------------------------------------------------
+   Boards
+   ------------------------------------------------------------------------- */
+.g-boards-btn { gap: 2px; padding: 0 6px; width: auto; }
+.g-boards-btn .g-boards-count { font-size: 11px; font-weight: 600; color: var(--text-3); }
+.g-boards { width: 340px; padding: 8px; }
+.g-boards-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 8px;
+  font-weight: 600;
+}
+.g-boards-head .g-primary { flex: none; height: 30px; padding: 0 10px; font-size: 12.5px; }
+.g-boards-search {
+  width: 100%;
+  height: 32px;
+  margin-bottom: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.g-boards-list { max-height: min(60vh, 420px); overflow-y: auto; display: grid; gap: 2px; }
+.g-board-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 8px;
+  padding: 2px;
+}
+.g-board-row:hover { background: var(--hover); }
+.g-board-row.on { background: var(--active-bg); }
+.g-board-row .g-btn { opacity: 0; }
+.g-board-row:hover .g-btn,
+.g-board-row:focus-within .g-btn { opacity: 1; }
+@media (hover: none) { .g-board-row .g-btn { opacity: 1; } }
+.g-board-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  text-align: left;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.g-board-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-board-row.on .g-board-name { color: var(--accent); }
+.g-board-meta { font-size: 11.5px; color: var(--text-3); }
+.g-board-name-input {
+  flex: 1;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.g-board-row.confirm { flex-wrap: wrap; padding: 8px; gap: 6px; background: var(--hover); }
+.g-board-q { flex-basis: 100%; font-size: 12.5px; }
+.g-board-row.confirm .g-secondary.sm { margin: 0; flex: 1; }
+.g-danger-btn {
+  flex: 1;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 560;
+  font-size: 12px;
+  cursor: pointer;
+}
+.g-boards-empty { padding: 8px; }
+.g-boards-foot { margin: 8px 4px 2px; font-size: 11px; color: var(--text-3); }
