@@ -1,4 +1,4 @@
-# Glyph
+# Glypha
 
 An infinite canvas for thinking, learning, and creating, with a rich-text system built for scientific notation.
 
@@ -16,16 +16,16 @@ npm run build        # type-check and production build into dist/
 
 `test:e2e` looks for Chrome or Chromium in the usual places; set `CHROME_PATH` to point at another one. Stop any other `npm run dev` for this project first. Screenshots land in `e2e/output/`. One test downloads the Smart Write model (about 60 MB) the first time; set `SKIP_MODEL=1` to skip it, or `ONLY=<text>` to run only tests whose name contains that text.
 
-## Using Glyph
+## Using Glypha
 
 - **Typing:** click anywhere and start typing. You can also double-click, or use the Text tool (<kbd>T</kbd>).
-- **Pasting:** <kbd>Ctrl</kbd>+<kbd>V</kbd> on the canvas creates a new annotation-style text box (a neat handwriting font, Patrick Hand) with smart wrapping: short snippets keep their natural width, while long passages wrap to a balanced, comfortable reading width. Inside a text box it inserts at the caret. Copied Glyph objects are duplicated. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes without formatting.
+- **Pasting:** <kbd>Ctrl</kbd>+<kbd>V</kbd> on the canvas creates a new annotation-style text box (a neat handwriting font, Patrick Hand) with smart wrapping: short snippets keep their natural width, while long passages wrap to a balanced, comfortable reading width. Inside a text box it inserts at the caret. Copied Glypha objects are duplicated. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes without formatting.
 - **Formatting:** select characters and use the floating toolbar, or <kbd>Ctrl</kbd>+<kbd>B</kbd>/<kbd>I</kbd>/<kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>,</kbd> for subscript and <kbd>Ctrl</kbd>+<kbd>.</kbd> for superscript. The toolbar also covers font, size, colour, alignment and a symbol picker (Greek, chemistry, math).
 - **Format science** (flask button, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>): turns plain-text notation such as `H2SO4`, `Ca2+`, `SO42-`, `x^2`, `10^-3`, `x_1` and `->` into real sub/superscripts and symbols. It only runs when you ask for it; pasted text is never altered.
 - **Drawing:** freehand strokes render as smooth ink with tapered, pressure-sensitive width (real pen pressure on a stylus, speed-based on a mouse or trackpad). Every pointer sample is captured, including coalesced events, and rendering is batched per frame so long strokes never lag. There are also rectangle, ellipse, arrow, line and eraser tools. Objects can be moved, resized, rotated, multi-selected, layered, recoloured, duplicated (Alt-drag) and deleted.
-- **Smart Write** (Draw tool panel or main menu): write with the Draw tool, pause, and your handwriting is replaced in place by a text box. Chemistry like H2O becomes H₂O. Ctrl+Z brings the ink back. Recognition runs entirely on your computer with Glyph's own recognizer: an open-source handwriting model ([TrOCR small](https://huggingface.co/Xenova/trocr-small-handwritten), MIT licensed) running in a Web Worker via [transformers.js](https://github.com/huggingface/transformers.js). The first time you turn Smart Write on it downloads the model once (about 60 MB) from Hugging Face; after that it works offline. Your writing never leaves the device. Ink is split into lines, and each line is read separately. Neat, printed writing gives the best results. In browsers that have the built-in [Handwriting Recognition API](https://developer.chrome.com/docs/web-platform/handwriting-recognition) (Chrome on ChromeOS), that is used instead. Strokes you've selected can also be converted with "Convert selection to text".
+- **Smart Write** (Draw tool panel or main menu): write with the Draw tool, pause, and your handwriting is replaced in place by a text box. Chemistry like H2O becomes H₂O. Ctrl+Z brings the ink back. Recognition runs entirely on your computer with Glypha's own recognizer: an open-source handwriting model ([TrOCR small](https://huggingface.co/Xenova/trocr-small-handwritten), MIT licensed) running in a Web Worker via [transformers.js](https://github.com/huggingface/transformers.js). The first time you turn Smart Write on it downloads the model once (about 60 MB) from Hugging Face; after that it works offline. Your writing never leaves the device. Ink is split into lines, and each line is read separately. Neat, printed writing gives the best results. In browsers that have the built-in [Handwriting Recognition API](https://developer.chrome.com/docs/web-platform/handwriting-recognition) (Chrome on ChromeOS), that is used instead. Strokes you've selected can also be converted with "Convert selection to text".
 - **Navigation:** scroll or pinch to zoom toward the cursor (switch the mouse wheel to scrolling in the menu). Pan with a trackpad, <kbd>Space</kbd>+drag, the middle mouse button or the Hand tool (<kbd>H</kbd>).
-- **Saving:** work autosaves in the browser and is restored on reopen. <kbd>Ctrl</kbd>+<kbd>S</kbd> downloads a `.glyph` project file (JSON), <kbd>Ctrl</kbd>+<kbd>O</kbd> opens one, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> exports a PNG.
+- **Saving:** work autosaves in the browser and is restored on reopen. <kbd>Ctrl</kbd>+<kbd>S</kbd> downloads a `.glypha` project file (JSON; older `.glyph` files still open), <kbd>Ctrl</kbd>+<kbd>O</kbd> opens one, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> exports a PNG.
 - Press <kbd>?</kbd> (or the keyboard button, top right) for all shortcuts. Click any shortcut there to rebind it; changes are saved in your browser and "Reset all" restores the defaults.
 - **Right-click** anything for actions; **lock** objects (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>) so they can't be moved or erased.
 
@@ -39,7 +39,7 @@ src/
     model.ts       RichDoc = paragraphs -> runs -> { text, marks }; pure operations
     clipboard.ts   text/html + text/plain -> RichDoc (Docs, Word, web, KaTeX, MathJax, MathML, Wikipedia)
     science.ts     on-demand "Format science" and a small LaTeX converter
-    html.ts        RichDoc -> clean HTML for copying out of Glyph
+    html.ts        RichDoc -> clean HTML for copying out of Glypha
     dom.ts         RichDoc <-> DOM rendering and selection mapping
   core/            store, undo history, geometry, element factories, colours, actions
   canvas/          Canvas (pointer/wheel/keyboard), element views, text editor, selection overlay, clipboard
@@ -68,7 +68,7 @@ Marks are `b`, `i`, `u`, `s`, `code`, `va` (`sub`/`sup`), `color` and `size`. Ev
 
 **Sanitisation:** clipboard HTML is parsed with `DOMParser` into an inert document. Only text and whitelisted marks are extracted, and nothing from the clipboard is ever inserted into the page. Scripts, event handlers, images and links therefore cannot run.
 
-When copying out of Glyph, the clipboard gets clean `<sub>`/`<sup>` HTML (so Google Docs and Word keep the notation), plain text, and a lossless embedded copy for pasting back into Glyph.
+When copying out of Glypha, the clipboard gets clean `<sub>`/`<sup>` HTML (so Google Docs and Word keep the notation), plain text, and a lossless embedded copy for pasting back into Glypha.
 
 ### Canvas
 

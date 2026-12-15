@@ -1,8 +1,8 @@
 {
-  "name": "glyph",
+  "name": "glypha",
   "private": true,
   "version": "0.1.0",
-  "description": "Glyph: an infinite canvas for thinking, learning, and creating.",
+  "description": "Glypha: an infinite canvas for students to think, learn and take notes.",
   "type": "module",
   "scripts": {
     "dev": "vite",

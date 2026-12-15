@@ -53,7 +53,7 @@ export async function warmUpLocalRecognizer(): Promise<boolean> {
   const wasDownloading = !modelReady;
   modelReady = r.type === 'ready';
   if (r.type === 'error') {
-    console.error('Glyph Smart Write:', r.message);
+    console.error('Glypha Smart Write:', r.message);
     toast('Smart Write couldn’t download its handwriting model. Check your connection and try again.', 5000);
   } else if (wasDownloading) toast('Smart Write is ready: write with the Draw tool and pause to convert.');
   return modelReady;
@@ -129,7 +129,7 @@ export async function recognizeLocally(strokes: FreedrawElement[]): Promise<stri
   const lines = groupIntoLines(strokes).map(renderLine);
   const r = await call({ type: 'recognize', lines }, lines.map((l) => l.data.buffer), progressToast);
   if (r.type === 'error') {
-    console.error('Glyph Smart Write:', r.message);
+    console.error('Glypha Smart Write:', r.message);
     return null;
   }
   if (r.type !== 'result') return null;

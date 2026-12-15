@@ -338,7 +338,7 @@ export function SettingsDialog() {
         <Setting title="Mouse wheel" hint="Trackpads always scroll; pinch or Ctrl+scroll always zooms.">
           <Seg label="Mouse wheel" value={s.wheelZooms ? 'zoom' : 'scroll'} options={[['zoom', 'Zooms'], ['scroll', 'Scrolls']]} onChange={(v) => setState({ wheelZooms: v === 'zoom' })} />
         </Setting>
-        <Setting title="Keep tool active after drawing" hint="Otherwise Glyph switches back to Select after each shape.">
+        <Setting title="Keep tool active after drawing" hint="Otherwise Glypha switches back to Select after each shape.">
           <Toggle label="Keep tool active" checked={s.toolLocked} onChange={(v) => setState({ toolLocked: v })} />
         </Setting>
 

@@ -23,7 +23,7 @@ export function Wordmark() {
   return (
     <span className="g-wordmark">
       <LogoMark />
-      <span className="g-wordmark-text">Glyph</span>
+      <span className="g-wordmark-text">Glypha</span>
     </span>
   );
 }

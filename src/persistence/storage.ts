@@ -56,7 +56,7 @@ export function restoreSession(): boolean {
     });
     return !!raw;
   } catch (err) {
-    console.error('Glyph: could not restore session', err);
+    console.error('Glypha: could not restore session', err);
     return false;
   }
 }
@@ -76,7 +76,7 @@ export function saveNow() {
       quotaWarned = true;
       toast('Autosave failed: browser storage is full. Export your project to keep it safe.', 5000);
     }
-    console.error('Glyph: autosave failed', err);
+    console.error('Glypha: autosave failed', err);
   }
 }
 

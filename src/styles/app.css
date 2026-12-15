@@ -1,5 +1,5 @@
 /* =========================================================================
-   Glyph — visual system
+   Glypha — visual system
    Restrained, paper-like neutrals; one teal accent; hairline borders.
    ========================================================================= */
 
@@ -392,7 +392,8 @@ kbd {
   padding: 3px;
   animation: none;
 }
-.g-dock .g-btn.on {
+.g-dock .g-btn.on,
+.g-dock .g-btn.on:hover:not(:disabled) {
   background: var(--accent);
   color: var(--accent-contrast);
 }

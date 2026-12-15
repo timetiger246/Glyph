@@ -20,7 +20,7 @@ export function downloadBlob(blob: Blob, name: string) {
 
 export function exportProjectFile() {
   const json = serializeProject(projectFromState());
-  downloadBlob(new Blob([json], { type: 'application/json' }), safeFileName(getState().title, 'glyph'));
+  downloadBlob(new Blob([json], { type: 'application/json' }), safeFileName(getState().title, 'glypha'));
   toast('Project saved to your downloads');
 }
 
@@ -39,7 +39,7 @@ export async function importProjectFile(file: File) {
 export function openProjectPicker() {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = '.glyph,.json,application/json';
+  input.accept = '.glypha,.glyph,.json,application/json';
   input.onchange = () => {
     const f = input.files?.[0];
     if (f) void importProjectFile(f);

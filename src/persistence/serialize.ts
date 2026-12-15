@@ -141,8 +141,8 @@ export function parseProject(json: string): Project {
     throw new ProjectError('This file is not valid JSON.');
   }
   const r = raw as Record<string, unknown>;
-  if (!r || r.type !== FORMAT_TYPE) throw new ProjectError('This is not a Glyph project file.');
-  if (num(r.version, 1) > FORMAT_VERSION) throw new ProjectError('This project was made with a newer version of Glyph.');
+  if (!r || r.type !== FORMAT_TYPE) throw new ProjectError('This is not a Glypha project file.');
+  if (num(r.version, 1) > FORMAT_VERSION) throw new ProjectError('This project was made with a newer version of Glypha.');
   const as = (r.appState ?? {}) as Record<string, unknown>;
   const vp = (as.viewport ?? {}) as Record<string, unknown>;
   const style = { ...DEFAULT_STYLE, ...((as.style ?? {}) as Partial<StyleDefaults>) };

@@ -101,7 +101,7 @@ export async function convertPending() {
   await convertStrokes(strokes);
 }
 
-/** Smart Write works with the browser's recognizer when present, otherwise Glyph's own on-device model. */
+/** Smart Write works with the browser's recognizer when present, otherwise Glypha's own on-device model. */
 export async function isSmartWriteSupported(): Promise<boolean> {
   return (await isNativeSupported()) || isLocalRecognizerSupported();
 }
