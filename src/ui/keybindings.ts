@@ -62,6 +62,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'view.grid', label: 'Show / hide grid', group: 'View', defaults: ["Mod+'"], scope: 'canvas' },
   { id: 'view.theme', label: 'Dark / light mode', group: 'View', defaults: ['Alt+Shift+D'], scope: 'both' },
   { id: 'view.shortcuts', label: 'Keyboard shortcuts', group: 'View', defaults: ['Shift+/'], scope: 'canvas' },
+  { id: 'view.settings', label: 'Settings', group: 'View', defaults: [], scope: 'canvas' },
 
   { id: 'file.save', label: 'Save project file', group: 'File', defaults: ['Mod+S'], scope: 'both' },
   { id: 'file.open', label: 'Open project', group: 'File', defaults: ['Mod+O'], scope: 'both' },

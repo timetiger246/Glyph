@@ -62,6 +62,7 @@ export const COMMANDS: Record<string, () => void> = {
   'view.grid': () => setState({ grid: !getState().grid }),
   'view.theme': () => toggleTheme(),
   'view.shortcuts': () => setState({ dialog: 'shortcuts' }),
+  'view.settings': () => setState({ dialog: 'settings' }),
   'file.save': exportProjectFile,
   'file.open': openProjectPicker,
   'file.export': () => setState({ dialog: 'export' }),

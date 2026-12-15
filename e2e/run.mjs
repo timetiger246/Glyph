@@ -740,6 +740,30 @@ await test('keybind editor: rebind a tool, it works right away, survives reload,
   eq((await state()).tool, 'eraser', 'eraser key back');
 });
 
+await test('Settings opens from the ☰ menu and remembers choices', async () => {
+  await page.click('.g-menu-btn');
+  await page.click('.g-menu-item:has-text("Settings")');
+  await page.waitForSelector('.g-settings');
+  await page.screenshot({ path: join(out, 'settings.png') });
+  await page.click('[aria-label="Mouse wheel"] button:has-text("Scrolls")');
+  eq((await state()).wheelZooms, false, 'mouse wheel scrolls');
+  await page.click('[aria-label="Theme switch animation"] button:has-text("Off")');
+  eq((await state()).themeAnimation, 'none', 'animation off');
+  await page.click('.g-settings [aria-label="Theme"] button:has-text("Dark")');
+  eq((await state()).theme, 'dark', 'dark theme');
+  await page.click('.g-settings [aria-label="Theme"] button:has-text("System")');
+  eq((await state()).themeSystem, true, 'follows the system');
+  await page.click('label.g-toggle:has([aria-label="Keep tool active"])');
+  eq((await state()).toolLocked, true, 'keep tool active');
+  await page.click('.g-settings button:has-text("Edit shortcuts")');
+  await page.waitForSelector('.g-key-row');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  const st = await state();
+  eq([st.wheelZooms, st.themeAnimation, st.themeSystem, st.toolLocked], [false, 'none', true, true], 'settings saved');
+});
+
 await test('eraser removes what it touches', async () => {
   await page.keyboard.press('l');
   await page.mouse.move(300, 300);

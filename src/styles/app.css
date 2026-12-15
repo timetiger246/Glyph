@@ -1311,3 +1311,72 @@ kbd {
   color: var(--text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px var(--border-strong);
 }
+
+/* ---------------------------------------------------------------------------
+   Settings
+   --------------------------------------------------------------------------- */
+
+.g-settings {
+  overflow: auto;
+  padding: 0 20px 18px;
+  max-height: min(640px, calc(100vh - 120px));
+}
+.g-settings h3 {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-weight: 560;
+  margin: 16px 0 2px;
+}
+.g-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.g-setting:last-child {
+  border-bottom: 0;
+}
+.g-setting-title {
+  color: var(--text);
+  font-size: 13px;
+}
+.g-setting-hint {
+  color: var(--text-3);
+  font-size: 12px;
+  margin-top: 2px;
+  max-width: 300px;
+  line-height: 1.4;
+}
+.g-setting > :last-child {
+  flex: none;
+}
+.g-segctl {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.g-segctl button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.g-segctl button:hover {
+  color: var(--text);
+}
+.g-segctl button.on {
+  background: var(--surface-solid);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px var(--border-strong);
+}
+.g-modal:has(.g-settings) {
+  width: min(580px, calc(100vw - 32px));
+}

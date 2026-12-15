@@ -27,6 +27,9 @@ export function loadProjectIntoState(p: Project) {
     wheelZooms: s.wheelZooms,
     hintDismissed: s.hintDismissed,
     smartWrite: s.smartWrite,
+    themeSystem: s.themeSystem,
+    themeAnimation: s.themeAnimation,
+    toolLocked: s.toolLocked,
   });
   clearHistory();
 }
@@ -40,7 +43,17 @@ export function restoreSession(): boolean {
       const p = parseProject(raw);
       loadProjectIntoState(p);
     }
-    setState({ theme: themePref, wheelZooms: prefs.wheelZooms ?? true, hintDismissed: !!prefs.hintDismissed, smartWrite: !!prefs.smartWrite });
+    const systemDark = matchMedia?.('(prefers-color-scheme: dark)').matches;
+    const themeSystem = !!prefs.themeSystem;
+    setState({
+      theme: themeSystem ? (systemDark ? 'dark' : 'light') : themePref,
+      wheelZooms: prefs.wheelZooms ?? true,
+      hintDismissed: !!prefs.hintDismissed,
+      smartWrite: !!prefs.smartWrite,
+      themeSystem,
+      themeAnimation: ['auto', 'circle', 'fade', 'none'].includes(prefs.themeAnimation) ? prefs.themeAnimation : 'auto',
+      toolLocked: !!prefs.toolLocked,
+    });
     return !!raw;
   } catch (err) {
     console.error('Glyph: could not restore session', err);
@@ -67,9 +80,13 @@ export function saveNow() {
   }
 }
 
+const PREF_KEYS = ['theme', 'wheelZooms', 'hintDismissed', 'smartWrite', 'themeSystem', 'themeAnimation', 'toolLocked'] as const;
+type Prefs = Pick<AppState, (typeof PREF_KEYS)[number]>;
+const pickPrefs = (s: AppState): Prefs => Object.fromEntries(PREF_KEYS.map((k) => [k, s[k]])) as Prefs;
+
 function savePrefs(s: AppState) {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ theme: s.theme, wheelZooms: s.wheelZooms, hintDismissed: s.hintDismissed, smartWrite: s.smartWrite }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify(pickPrefs(s)));
   } catch {
     /* ignore */
   }
@@ -77,11 +94,11 @@ function savePrefs(s: AppState) {
 
 /** Starts autosaving; returns an unsubscribe function. */
 export function startAutosave(): () => void {
-  let prefs = { theme: getState().theme, wheelZooms: getState().wheelZooms, hintDismissed: getState().hintDismissed, smartWrite: getState().smartWrite };
+  let prefs = pickPrefs(getState());
   const unsub = subscribe(() => {
     const s = getState();
-    if (s.theme !== prefs.theme || s.wheelZooms !== prefs.wheelZooms || s.hintDismissed !== prefs.hintDismissed || s.smartWrite !== prefs.smartWrite) {
-      prefs = { theme: s.theme, wheelZooms: s.wheelZooms, hintDismissed: s.hintDismissed, smartWrite: s.smartWrite };
+    if (PREF_KEYS.some((k) => s[k] !== prefs[k])) {
+      prefs = pickPrefs(s);
       savePrefs(s);
     }
     if (

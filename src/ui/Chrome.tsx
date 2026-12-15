@@ -7,10 +7,9 @@ import { resetView, resetZoom, setTool, unlockAll, zoomBy, zoomToFit } from '../
 import { canRedo, canUndo, getState, redo, resetState, setState, undo, useApp, clearHistory, snapshot, pushHistory } from '../core/store';
 import type { Tool } from '../core/types';
 import { exportProjectFile, openProjectPicker } from '../persistence/files';
-import { setSmartWrite } from '../canvas/smartWrite';
 import { I } from './icons';
 import { LogoMark } from './Logo';
-import { setTheme } from './theme';
+import { pickTheme } from './theme';
 import { keysFor, useBindings } from './keybindings';
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -96,8 +95,6 @@ function TitleInput() {
 
 function MainMenu({ onClose }: { onClose: () => void }) {
   const grid = useApp((s) => s.grid);
-  const wheelZooms = useApp((s) => s.wheelZooms);
-  const smartWrite = useApp((s) => s.smartWrite);
   const anyLocked = useApp((s) => s.elements.some((e) => e.locked));
   const theme = useApp((s) => s.theme);
   const ref = useRef<HTMLDivElement>(null);
@@ -141,12 +138,12 @@ function MainMenu({ onClose }: { onClose: () => void }) {
       {item(<I.download />, 'Save project file', exportProjectFile, `${MOD}+S`)}
       {item(<I.image />, 'Export image…', () => setState({ dialog: 'export' }), `${MOD}+⇧+E`)}
       <div className="g-menu-sep" />
-      {item(<I.grid />, grid ? 'Hide grid' : 'Show grid', () => setState({ grid: !grid }), `${MOD}+'`)}
-      {item(<I.mouse />, wheelZooms ? 'Mouse wheel: zoom' : 'Mouse wheel: scroll', () => setState({ wheelZooms: !wheelZooms }))}
-      {item(<I.draw />, smartWrite ? 'Smart Write: on' : 'Smart Write: off', () => void setSmartWrite(!smartWrite))}
+      {item(<I.grid />, grid ? 'Hide grid' : 'Show grid', () => setState({ grid: !grid }), keysFor('view.grid'))}
+      {item(theme === 'dark' ? <I.sun /> : <I.moon />, theme === 'dark' ? 'Light mode' : 'Dark mode', () => pickTheme(theme === 'dark' ? 'light' : 'dark'), keysFor('view.theme'))}
       {anyLocked && item(<I.lock open />, 'Unlock everything', unlockAll)}
-      {item(theme === 'dark' ? <I.sun /> : <I.moon />, theme === 'dark' ? 'Light mode' : 'Dark mode', () => setTheme(theme === 'dark' ? 'light' : 'dark'), keysFor('view.theme'))}
-      {item(<I.keyboard />, 'Keyboard shortcuts & keybinds', () => setState({ dialog: 'shortcuts' }), keysFor('view.shortcuts'))}
+      <div className="g-menu-sep" />
+      {item(<I.settings />, 'Settings', () => setState({ dialog: 'settings' }), keysFor('view.settings'))}
+      {item(<I.keyboard />, 'Keyboard shortcuts', () => setState({ dialog: 'shortcuts' }), keysFor('view.shortcuts'))}
     </div>
   );
 }
@@ -178,7 +175,7 @@ export function TopBar() {
               onClick={(e) => {
                 if (theme === t) return;
                 const r = e.currentTarget.getBoundingClientRect();
-                setTheme(t, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+                pickTheme(t, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
               }}
             >
               {t === 'light' ? <I.sun /> : <I.moon />}

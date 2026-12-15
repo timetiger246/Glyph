@@ -16,7 +16,8 @@ export interface Toast {
   text: string;
 }
 
-export type Dialog = null | 'export' | 'shortcuts';
+export type Dialog = null | 'export' | 'shortcuts' | 'settings';
+export type ThemeAnimation = 'auto' | 'circle' | 'fade' | 'none';
 
 export interface EditorInfo {
   /** Formatting at the current selection inside the text editor. */
@@ -39,6 +40,9 @@ export interface AppState {
   hintDismissed: boolean;
   /** Smart Write: convert handwriting drawn with the Draw tool into text. */
   smartWrite: boolean;
+  /** Follow the operating system's light/dark setting. */
+  themeSystem: boolean;
+  themeAnimation: ThemeAnimation;
   smartWriteBusy: boolean;
   /** Open right-click menu, in screen coordinates. */
   contextMenu: { x: number; y: number; world: Point; lockedId?: string; text?: boolean } | null;
@@ -70,6 +74,8 @@ export const initialState: AppState = {
   wheelZooms: true,
   hintDismissed: false,
   smartWrite: false,
+  themeSystem: false,
+  themeAnimation: 'auto',
   smartWriteBusy: false,
   contextMenu: null,
   caret: null,

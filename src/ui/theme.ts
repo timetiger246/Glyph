@@ -24,7 +24,9 @@ let queued: Theme | null = null;
 export function setTheme(theme: Theme, from?: { x: number; y: number }) {
   if ((running ? queued ?? getState().theme : getState().theme) === theme) return;
   const doc = document as DocWithVT;
+  const pref = getState().themeAnimation;
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const style = pref === 'auto' ? (reduced ? 'fade' : 'circle') : pref;
   const swap = () => {
     flushSync(() => setState({ theme }));
     applyThemeToDocument(theme);
@@ -35,7 +37,7 @@ export function setTheme(theme: Theme, from?: { x: number; y: number }) {
     queued = theme;
     return;
   }
-  if (!doc.startViewTransition) return swap();
+  if (!doc.startViewTransition || style === 'none') return swap();
   const root = document.documentElement;
   root.classList.add('theme-switching');
   const vt = doc.startViewTransition(swap);
@@ -56,7 +58,7 @@ export function setTheme(theme: Theme, from?: { x: number; y: number }) {
     .then(() => {
       // With "reduce motion" on (Windows: Settings > Accessibility > Animation
       // effects off) use a gentle cross-fade instead of the expanding circle.
-      if (reduced) {
+      if (style === 'fade') {
         root.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease-out', pseudoElement: '::view-transition-new(root)' });
         return;
       }
@@ -69,7 +71,19 @@ export function setTheme(theme: Theme, from?: { x: number; y: number }) {
     .finally(() => setTimeout(() => root.classList.remove('theme-switching'), 450));
 }
 
+/** A theme picked by hand stops following the system setting. */
+export function pickTheme(theme: Theme, from?: { x: number; y: number }) {
+  if (getState().themeSystem) setState({ themeSystem: false });
+  setTheme(theme, from);
+}
+
+export function followSystemTheme(on: boolean) {
+  setState({ themeSystem: on });
+  if (on) setTheme(window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+}
+
 export function toggleTheme(from?: { x: number; y: number }) {
+  if (getState().themeSystem) setState({ themeSystem: false });
   const current = queued ?? getState().theme;
   setTheme(current === 'dark' ? 'light' : 'dark', from);
 }

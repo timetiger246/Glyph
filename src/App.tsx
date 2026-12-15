@@ -1,17 +1,23 @@
 import { useEffect } from 'react';
 import { Canvas } from './canvas/Canvas';
-import { useApp } from './core/store';
+import { getState, useApp } from './core/store';
 import { EmptyHint, HistoryControls, Toasts, ToolDock, TopBar, ZoomControls } from './ui/Chrome';
 import { Dialogs } from './ui/Dialogs';
 import { PropertiesPanel } from './ui/PropertiesPanel';
 import { TextToolbar } from './ui/TextToolbar';
 import { installShortcuts } from './ui/shortcuts';
-import { applyThemeToDocument } from './ui/theme';
+import { applyThemeToDocument, setTheme } from './ui/theme';
 import { ContextMenu } from './ui/ContextMenu';
 
 export function App() {
   const theme = useApp((s) => s.theme);
   useEffect(() => installShortcuts(), []);
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const onChange = () => getState().themeSystem && setTheme(mq.matches ? 'dark' : 'light');
+    mq?.addEventListener('change', onChange);
+    return () => mq?.removeEventListener('change', onChange);
+  }, []);
   useEffect(() => {
     // Glyph's bars and panels aren't web content: no browser menu there (inputs keep theirs).
     const onMenu = (e: MouseEvent) => {

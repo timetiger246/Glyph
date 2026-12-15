@@ -9,6 +9,8 @@ import {
   ACTIONS, FIXED, assignCombo, bindingsFor, comboFromEvent, formatCombo, isCustomized, isReserved, removeCombo, resetAction,
   resetAllBindings, useBindings, type ActionDef,
 } from './keybindings';
+import { followSystemTheme, pickTheme, setTheme } from './theme';
+import { setSmartWrite } from '../canvas/smartWrite';
 
 function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   useEffect(() => {
@@ -265,9 +267,106 @@ export function ShortcutsDialog() {
   );
 }
 
+function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="g-segctl" role="radiogroup" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="g-toggle">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
+      <span className="g-toggle-track" />
+    </label>
+  );
+}
+
+function Setting({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="g-setting">
+      <div>
+        <div className="g-setting-title">{title}</div>
+        {hint && <div className="g-setting-hint">{hint}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function SettingsDialog() {
+  const s = useApp((x) => x);
+  const themeValue = s.themeSystem ? 'system' : s.theme;
+  return (
+    <Modal title="Settings" onClose={() => setState({ dialog: null })}>
+      <div className="g-settings scroll">
+        <h3>Appearance</h3>
+        <Setting title="Theme">
+          <Seg
+            label="Theme"
+            value={themeValue}
+            options={[['light', 'Light'], ['dark', 'Dark'], ['system', 'System']]}
+            onChange={(v) => (v === 'system' ? followSystemTheme(true) : pickTheme(v))}
+          />
+        </Setting>
+        <Setting title="Theme switch animation" hint="Auto uses the circle, or a fade when your computer has animations turned off.">
+          <Seg
+            label="Theme switch animation"
+            value={s.themeAnimation}
+            options={[['auto', 'Auto'], ['circle', 'Circle'], ['fade', 'Fade'], ['none', 'Off']]}
+            onChange={(v) => {
+              setState({ themeAnimation: v });
+              // Play it once so you can see what you picked.
+              if (v === 'none') return;
+              const back = getState().theme;
+              setTimeout(() => setTheme(back === 'dark' ? 'light' : 'dark'), 0);
+              setTimeout(() => setTheme(back), 750);
+            }}
+          />
+        </Setting>
+        <Setting title="Dot grid">
+          <Toggle label="Dot grid" checked={s.grid} onChange={(v) => setState({ grid: v })} />
+        </Setting>
+
+        <h3>Canvas</h3>
+        <Setting title="Mouse wheel" hint="Trackpads always scroll; pinch or Ctrl+scroll always zooms.">
+          <Seg label="Mouse wheel" value={s.wheelZooms ? 'zoom' : 'scroll'} options={[['zoom', 'Zooms'], ['scroll', 'Scrolls']]} onChange={(v) => setState({ wheelZooms: v === 'zoom' })} />
+        </Setting>
+        <Setting title="Keep tool active after drawing" hint="Otherwise Glyph switches back to Select after each shape.">
+          <Toggle label="Keep tool active" checked={s.toolLocked} onChange={(v) => setState({ toolLocked: v })} />
+        </Setting>
+
+        <h3>Handwriting</h3>
+        <Setting title="Smart Write" hint="Turn handwriting into text when you pause. The first time, it downloads a 60 MB model; after that it works offline.">
+          <Toggle label="Smart Write" checked={s.smartWrite} onChange={(v) => void setSmartWrite(v)} />
+        </Setting>
+
+        <h3>Keyboard</h3>
+        <Setting title="Keyboard shortcuts" hint="See every shortcut and change any of them.">
+          <button className="g-secondary" onClick={() => setState({ dialog: 'shortcuts' })}>
+            Edit shortcuts…
+          </button>
+        </Setting>
+        <Setting title="Welcome hint" hint="Show the “Click anywhere and start typing” hint again on an empty board.">
+          <button className="g-secondary" disabled={!s.hintDismissed} onClick={() => setState({ hintDismissed: false })}>
+            Show again
+          </button>
+        </Setting>
+      </div>
+    </Modal>
+  );
+}
+
 export function Dialogs() {
   const dialog = useApp((s) => s.dialog);
   if (dialog === 'export') return <ExportDialog />;
   if (dialog === 'shortcuts') return <ShortcutsDialog />;
+  if (dialog === 'settings') return <SettingsDialog />;
   return null;
 }
