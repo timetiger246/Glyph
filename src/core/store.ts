@@ -35,6 +35,8 @@ export interface AppState {
   theme: Theme;
   grid: boolean;
   wheelZooms: boolean;
+  /** The welcome hint is shown until the first click on the canvas, then never again. */
+  hintDismissed: boolean;
   /** Click-to-type point (world coordinates). */
   caret: Point | null;
   title: string;
@@ -61,6 +63,7 @@ export const initialState: AppState = {
   theme: 'light',
   grid: true,
   wheelZooms: true,
+  hintDismissed: false,
   caret: null,
   title: 'Untitled',
   toast: null,

@@ -3,7 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { getState, setState } from './core/store';
 import { restoreSession, startAutosave } from './persistence/storage';
+import '@fontsource/patrick-hand/400.css';
 import './styles/app.css';
+
+// Load the handwriting font up front so pasted text is measured with it.
+void document.fonts?.load('20px "Patrick Hand"');
 
 restoreSession();
 startAutosave();

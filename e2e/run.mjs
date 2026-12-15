@@ -158,6 +158,39 @@ await test('pasting Google Docs HTML onto the canvas keeps subscripts and supers
   await page.screenshot({ path: join(out, 'paste-google-docs.png') });
 });
 
+await test('the welcome hint disappears after the first click and stays hidden', async () => {
+  assert(await page.locator('.g-hint').isVisible(), 'hint visible on first visit');
+  await page.mouse.click(700, 600);
+  assert((await page.locator('.g-hint').count()) === 0, 'hidden after first click');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  assert((await page.locator('.g-hint').count()) === 0, 'still hidden after reload with an empty canvas');
+});
+
+await test('pasted text uses the handwriting font and long text wraps to a readable width', async () => {
+  const long = 'Photosynthesis converts light energy into chemical energy: 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂. It takes place in the chloroplasts of plant cells, and the light-dependent reactions happen in the thylakoid membranes while the Calvin cycle runs in the stroma.';
+  await setClipboard(null, long);
+  await page.mouse.move(300, 200);
+  await page.keyboard.press(`${MOD}+V`);
+  const el = (await elements())[0];
+  eq(el.fontFamily, 'hand', 'handwriting font');
+  eq(el.widthMode, 'fixed', 'wrapped');
+  assert(el.width > 300 && el.width < 720, `comfortable width (${el.width})`);
+  assert(el.height > 80, `several lines (${el.height})`);
+  const family = await page.evaluate(() => getComputedStyle(document.querySelector('.g-text')).fontFamily);
+  assert(family.includes('Patrick Hand'), `font family ${family}`);
+  const loaded = await page.evaluate(() => document.fonts.check('20px "Patrick Hand"'));
+  assert(loaded, 'font loaded');
+  // A short paste keeps its natural width.
+  await setClipboard(null, 'Ca²⁺ ions');
+  await page.mouse.move(300, 600);
+  await page.keyboard.press(`${MOD}+V`);
+  eq((await elements())[1].widthMode, 'auto', 'short text not wrapped');
+  await page.screenshot({ path: join(out, 'paste-handwriting.png') });
+});
+
 await test('pasting Unicode scientific notation as plain text is preserved exactly', async () => {
   const samples = 'H₂SO₄\nCa(OH)₂\n10⁻³\nx² + y² = z²\nSO₄²⁻\n2H₂ + O₂ → 2H₂O\nλ = h/p\nE = hc/λ';
   await setClipboard(null, samples);
@@ -405,6 +438,35 @@ await test('shapes: draw, select, resize, rotate, layer, delete, undo/redo', asy
   eq((await elements()).length, 4, 'undo delete');
   await page.keyboard.press(`${MOD}+Shift+Z`);
   eq((await elements()).length, 0, 'redo delete');
+});
+
+await test('freehand drawing: fast strokes keep every sample, render as smooth ink and stay responsive', async () => {
+  await page.keyboard.press('p');
+  await page.mouse.move(300, 400);
+  await page.mouse.down();
+  const t0 = Date.now();
+  for (let i = 0; i <= 120; i++) {
+    const a = (i / 120) * Math.PI * 4;
+    await page.mouse.move(300 + i * 5, 400 + Math.sin(a) * 120, { steps: 1 });
+  }
+  const live = await page.evaluate(() => document.querySelectorAll('.g-shape path').length);
+  await page.mouse.up();
+  const elapsed = Date.now() - t0;
+  const el = (await elements())[0];
+  eq(el.type, 'draw', 'stroke created');
+  assert(live === 1, 'stroke is visible while drawing');
+  assert(el.points.length > 40, `kept detail (${el.points.length} points)`);
+  assert(el.width > 590 && el.height > 230, `follows the pointer (${el.width}x${el.height})`);
+  const d = await page.evaluate(() => {
+    const p = document.querySelector('.g-shape path');
+    return { fill: p.getAttribute('fill'), stroke: p.getAttribute('stroke'), d: p.getAttribute('d') };
+  });
+  assert(d.fill && d.fill !== 'none' && !d.stroke, 'rendered as filled ink outline');
+  assert(d.d.includes('Q') && d.d.endsWith('Z'), 'smooth closed outline');
+  console.log(`      (${el.points.length} points, 121 moves in ${elapsed}ms)`);
+  await page.screenshot({ path: join(out, 'freehand.png') });
+  // Drawing again keeps the tool active.
+  eq((await state()).tool, 'draw', 'draw tool stays active');
 });
 
 await test('eraser removes what it touches', async () => {

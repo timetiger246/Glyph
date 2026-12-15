@@ -108,12 +108,12 @@ export function withWorldPoints<T extends LinearElement | FreedrawElement>(el: T
     y: b.y,
     width: b.width,
     height: b.height,
-    points: world.map((p) => ({ x: p.x - b.x, y: p.y - b.y })),
+    points: world.map((p) => ({ ...p, x: p.x - b.x, y: p.y - b.y })),
   };
 }
 
 export function worldPoints(el: LinearElement | FreedrawElement): Point[] {
-  return el.points.map((p) => ({ x: el.x + p.x, y: el.y + p.y }));
+  return el.points.map((p) => ({ ...p, x: el.x + p.x, y: el.y + p.y }));
 }
 
 export function duplicateElements(els: GlyphElement[], dx: number, dy: number): GlyphElement[] {

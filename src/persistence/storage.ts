@@ -25,6 +25,7 @@ export function loadProjectIntoState(p: Project) {
     theme: s.theme,
     style: p.appState.style,
     wheelZooms: s.wheelZooms,
+    hintDismissed: s.hintDismissed,
   });
   clearHistory();
 }
@@ -38,7 +39,7 @@ export function restoreSession(): boolean {
       const p = parseProject(raw);
       loadProjectIntoState(p);
     }
-    setState({ theme: themePref, wheelZooms: prefs.wheelZooms ?? true });
+    setState({ theme: themePref, wheelZooms: prefs.wheelZooms ?? true, hintDismissed: !!prefs.hintDismissed });
     return !!raw;
   } catch (err) {
     console.error('Glyph: could not restore session', err);
@@ -67,7 +68,7 @@ export function saveNow() {
 
 function savePrefs(s: AppState) {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ theme: s.theme, wheelZooms: s.wheelZooms }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ theme: s.theme, wheelZooms: s.wheelZooms, hintDismissed: s.hintDismissed }));
   } catch {
     /* ignore */
   }
@@ -75,11 +76,11 @@ function savePrefs(s: AppState) {
 
 /** Starts autosaving; returns an unsubscribe function. */
 export function startAutosave(): () => void {
-  let prefs = { theme: getState().theme, wheelZooms: getState().wheelZooms };
+  let prefs = { theme: getState().theme, wheelZooms: getState().wheelZooms, hintDismissed: getState().hintDismissed };
   const unsub = subscribe(() => {
     const s = getState();
-    if (s.theme !== prefs.theme || s.wheelZooms !== prefs.wheelZooms) {
-      prefs = { theme: s.theme, wheelZooms: s.wheelZooms };
+    if (s.theme !== prefs.theme || s.wheelZooms !== prefs.wheelZooms || s.hintDismissed !== prefs.hintDismissed) {
+      prefs = { theme: s.theme, wheelZooms: s.wheelZooms, hintDismissed: s.hintDismissed };
       savePrefs(s);
     }
     if (

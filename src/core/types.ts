@@ -1,12 +1,13 @@
 import type { RichDoc } from '../richtext/model';
 
-export type Point = { x: number; y: number };
+/** p: pen pressure (0..1) for freehand strokes drawn with a stylus. */
+export type Point = { x: number; y: number; p?: number };
 
 export type Tool = 'select' | 'hand' | 'text' | 'rectangle' | 'ellipse' | 'arrow' | 'line' | 'draw' | 'eraser';
 
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
 export type FillStyle = 'none' | 'tint' | 'solid';
-export type FontFamily = 'sans' | 'serif' | 'mono';
+export type FontFamily = 'hand' | 'sans' | 'serif' | 'mono';
 export type Roundness = 'sharp' | 'round';
 
 interface BaseElement {

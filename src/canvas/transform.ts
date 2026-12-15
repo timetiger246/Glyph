@@ -67,7 +67,7 @@ export function resizeElement(orig: GlyphElement, handle: Handle, p: Point, keep
       ...box,
       width: w > 0 ? nw : 0,
       height: h > 0 ? nh : 0,
-      points: orig.points.map((pt) => ({ x: pt.x * sx, y: pt.y * sy })),
+      points: orig.points.map((pt) => ({ ...pt, x: pt.x * sx, y: pt.y * sy })),
     };
   }
   return { ...orig, ...box };
@@ -84,7 +84,7 @@ export function scaleElement(orig: GlyphElement, anchor: Point, s: number): Glyp
     return { ...(base as typeof orig), fontSize: Math.max(4, Math.round(orig.fontSize * s * 10) / 10), doc: scaleSizes(orig.doc, s) };
   }
   if (orig.type === 'draw' || orig.type === 'line' || orig.type === 'arrow') {
-    return { ...(base as typeof orig), points: orig.points.map((pt) => ({ x: pt.x * s, y: pt.y * s })) };
+    return { ...(base as typeof orig), points: orig.points.map((pt) => ({ ...pt, x: pt.x * s, y: pt.y * s })) };
   }
   return base;
 }

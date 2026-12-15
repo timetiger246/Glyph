@@ -14,6 +14,8 @@
     "test:e2e": "node e2e/run.mjs"
   },
   "dependencies": {
+    "@fontsource/patrick-hand": "^5.3.1",
+    "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

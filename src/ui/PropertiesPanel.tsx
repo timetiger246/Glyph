@@ -110,6 +110,7 @@ export function PropertiesPanel() {
               ]}
             />
           </section>
+          {!(kinds.size === 1 && kinds.has('draw')) && (
           <section>
             <h4>Stroke style</h4>
             <Seg
@@ -123,6 +124,7 @@ export function PropertiesPanel() {
               ]}
             />
           </section>
+          )}
           {(kinds.has('rectangle') || tool === 'rectangle') && (
             <section>
               <h4>Corners</h4>

@@ -2,7 +2,8 @@
  * Shape geometry as SVG path data. The same strings drive the live SVG
  * rendering and PNG export (via Path2D), so both always match.
  */
-import type { GlyphElement, Point } from './types';
+import { getStroke } from 'perfect-freehand';
+import type { FreedrawElement, GlyphElement, Point } from './types';
 
 export function rectPath(w: number, h: number, round: boolean): string {
   if (!round) return `M0 0H${w}V${h}H0Z`;
@@ -52,11 +53,64 @@ function round(n: number) {
   return Math.round(n * 100) / 100;
 }
 
+/** Diameter of a freehand stroke for a given stroke-width setting. */
+export function freedrawSize(strokeWidth: number): number {
+  return strokeWidth * 1.6 + 2.2;
+}
+
+/**
+ * Freehand strokes are rendered as a filled outline (like ink): tapered ends,
+ * width that follows pen pressure (or simulated pressure from speed with a
+ * mouse/trackpad) and input smoothing, via perfect-freehand.
+ */
+export function freedrawOutline(el: Pick<FreedrawElement, 'points' | 'strokeWidth'>, complete = true): string {
+  const pts = el.points;
+  if (!pts.length) return '';
+  const hasPressure = pts.some((p) => p.p !== undefined);
+  const outline = getStroke(
+    pts.map((p) => [p.x, p.y, p.p ?? 0.5]),
+    {
+      size: freedrawSize(el.strokeWidth),
+      thinning: hasPressure ? 0.6 : 0.55,
+      smoothing: 0.6,
+      streamline: 0.45,
+      simulatePressure: !hasPressure,
+      easing: (t) => Math.sin((t * Math.PI) / 2),
+      start: { taper: 0, cap: true },
+      end: { taper: 0, cap: true },
+      last: complete,
+    },
+  );
+  return outlineToPath(outline);
+}
+
+/** Smooth closed path through outline points (quadratic curves through midpoints). */
+function outlineToPath(points: number[][]): string {
+  const len = points.length;
+  if (len < 4) {
+    if (!len) return '';
+    const [x, y] = points[0];
+    return `M${round(x)} ${round(y)}a0.8 0.8 0 1 0 0.01 0Z`;
+  }
+  let a = points[0];
+  let b = points[1];
+  const c = points[2];
+  let d = `M${round(a[0])},${round(a[1])} Q${round(b[0])},${round(b[1])} ${round((b[0] + c[0]) / 2)},${round((b[1] + c[1]) / 2)} T`;
+  for (let i = 2; i < len - 1; i++) {
+    a = points[i];
+    b = points[i + 1];
+    d += `${round((a[0] + b[0]) / 2)},${round((a[1] + b[1]) / 2)} `;
+  }
+  return `${d}Z`;
+}
+
 export interface ShapePaths {
   body: string;
   /** Extra stroke-only paths (arrowheads). */
   extras: string[];
   closed: boolean;
+  /** Body is an ink outline: fill it with the stroke colour, don't stroke it. */
+  ink?: boolean;
 }
 
 export function shapePaths(el: GlyphElement): ShapePaths | null {
@@ -76,7 +130,7 @@ export function shapePaths(el: GlyphElement): ShapePaths | null {
       return { body: polylinePath(pts), extras, closed: false };
     }
     case 'draw':
-      return { body: freedrawPath(el.points), extras: [], closed: false };
+      return { body: freedrawOutline(el), extras: [], closed: false, ink: true };
     default:
       return null;
   }

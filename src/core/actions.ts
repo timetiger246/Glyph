@@ -78,7 +78,7 @@ export function createTextAt(world: Point, doc: RichDoc = emptyDoc(), extra: Par
 export function addTextElement(world: Point, doc: RichDoc, extra: Partial<TextElement> = {}) {
   const s = getState();
   const el = createText(world, s.style, doc, extra);
-  updateElements((els) => [...els, el], { selectedIds: [el.id], caret: null, tool: 'select' });
+  updateElements((els) => [...els, el], { selectedIds: [el.id], caret: null, tool: 'select', hintDismissed: true });
   return el;
 }
 

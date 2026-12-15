@@ -41,7 +41,9 @@ const oneOf = <T extends string>(v: unknown, opts: readonly T[], d: T): T => (op
 
 function validPoints(v: unknown): Point[] {
   if (!Array.isArray(v)) return [];
-  return v.filter((p) => p && typeof p === 'object').map((p) => ({ x: num(p.x), y: num(p.y) }));
+  return v
+    .filter((p) => p && typeof p === 'object')
+    .map((p) => (typeof p.p === 'number' && p.p >= 0 && p.p <= 1 ? { x: num(p.x), y: num(p.y), p: p.p } : { x: num(p.x), y: num(p.y) }));
 }
 
 export function validateDoc(v: unknown): RichDoc {
@@ -85,7 +87,7 @@ export function validateElement(raw: unknown): GlyphElement | null {
         type: 'text',
         doc: validateDoc(r.doc),
         fontSize: Math.max(1, num(r.fontSize, 20)),
-        fontFamily: oneOf(r.fontFamily, ['sans', 'serif', 'mono'] as const, 'sans'),
+        fontFamily: oneOf(r.fontFamily, ['hand', 'sans', 'serif', 'mono'] as const, 'sans'),
         color: str(r.color, 'ink'),
         widthMode: oneOf(r.widthMode, ['auto', 'fixed'] as const, 'auto'),
       };

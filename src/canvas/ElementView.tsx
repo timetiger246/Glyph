@@ -6,6 +6,7 @@ import type { GlyphElement, TextElement } from '../core/types';
 import { useTextEditor } from './useTextEditor';
 
 export const FONT_CLASS: Record<TextElement['fontFamily'], string> = {
+  hand: 'f-hand',
   sans: 'f-sans',
   serif: 'f-serif',
   mono: 'f-mono',
@@ -34,6 +35,9 @@ const ShapeView = memo(function ShapeView({ el, fading }: { el: Exclude<GlyphEle
         opacity: fading ? el.opacity * 0.25 : el.opacity,
       }}
     >
+      {paths.ink ? (
+        <path d={paths.body} fill={stroke} />
+      ) : (
       <path
         d={paths.body}
         fill={fill}
@@ -44,6 +48,7 @@ const ShapeView = memo(function ShapeView({ el, fading }: { el: Exclude<GlyphEle
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      )}
       {paths.extras.map((d, i) => (
         <path key={i} d={d} fill="none" stroke={stroke} strokeWidth={el.strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
       ))}

@@ -14,7 +14,8 @@ import type { GlyphElement, Point, TextElement } from '../core/types';
 import { validateElements } from '../persistence/serialize';
 import { parseClipboard } from '../richtext/clipboard';
 import { docToHtml, escapeHtml } from '../richtext/html';
-import { docText, paragraphText } from '../richtext/model';
+import { docText } from '../richtext/model';
+import { smartWrap } from './smartWrap';
 
 const ELEMENTS_ATTR = 'data-glyph-elements';
 const MIME = 'web application/x-glyph+json';
@@ -114,11 +115,13 @@ export function pasteExternal(html: string, text: string) {
   const doc = parseClipboard({ html, text }, { baseSize: s.style.fontSize });
   if (!doc) return false;
   const at = pastePoint();
-  const longest = Math.max(...doc.paragraphs.map((p) => paragraphText(p).length));
-  const wide = longest > 70;
   const lineH = s.style.fontSize * LINE_HEIGHT;
   const origin = s.caret ? { x: at.x, y: at.y - lineH / 2 } : at;
-  addTextElement(origin, doc, wide ? { widthMode: 'fixed', width: Math.min(640, Math.max(360, s.style.fontSize * 28)) } : {});
+  // Pasted text is an annotation: handwriting-style font and smart wrapping.
+  const fontFamily = 'hand' as const;
+  const screenW = (document.querySelector('.g-canvas')?.clientWidth ?? window.innerWidth) / s.viewport.zoom;
+  const wrap = smartWrap(doc, s.style.fontSize, fontFamily, screenW);
+  addTextElement(origin, doc, { fontFamily, ...wrap });
   return true;
 }
 

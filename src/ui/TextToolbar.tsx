@@ -91,6 +91,7 @@ export function TextToolbar() {
         onChange={(e) => setFontFamily(e.target.value as TextElement['fontFamily'])}
         aria-label="Font"
       >
+        <option value="hand">Hand</option>
         <option value="sans">Sans</option>
         <option value="serif">Serif</option>
         <option value="mono">Mono</option>

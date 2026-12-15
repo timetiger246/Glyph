@@ -19,17 +19,17 @@ npm run build        # type-check and production build into dist/
 ## Using Glyph
 
 - **Typing:** click anywhere and start typing. You can also double-click, or use the Text tool (<kbd>T</kbd>).
-- **Pasting:** <kbd>Ctrl</kbd>+<kbd>V</kbd> on the canvas creates a new text box. Inside a text box it inserts at the caret. Copied Glyph objects are duplicated. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes without formatting.
+- **Pasting:** <kbd>Ctrl</kbd>+<kbd>V</kbd> on the canvas creates a new annotation-style text box (a neat handwriting font, Patrick Hand) with smart wrapping: short snippets keep their natural width, while long passages wrap to a balanced, comfortable reading width. Inside a text box it inserts at the caret. Copied Glyph objects are duplicated. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes without formatting.
 - **Formatting:** select characters and use the floating toolbar, or <kbd>Ctrl</kbd>+<kbd>B</kbd>/<kbd>I</kbd>/<kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>,</kbd> for subscript and <kbd>Ctrl</kbd>+<kbd>.</kbd> for superscript. The toolbar also covers font, size, colour, alignment and a symbol picker (Greek, chemistry, math).
 - **Format science** (flask button, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>): turns plain-text notation such as `H2SO4`, `Ca2+`, `SO42-`, `x^2`, `10^-3`, `x_1` and `->` into real sub/superscripts and symbols. It only runs when you ask for it; pasted text is never altered.
-- **Drawing:** rectangle, ellipse, arrow, line, freehand and eraser. Objects can be moved, resized, rotated, multi-selected, layered, recoloured, duplicated (Alt-drag) and deleted.
+- **Drawing:** freehand strokes render as smooth ink with tapered, pressure-sensitive width (real pen pressure on a stylus, speed-based on a mouse or trackpad). Every pointer sample is captured, including coalesced events, and rendering is batched per frame so long strokes never lag. There are also rectangle, ellipse, arrow, line and eraser tools. Objects can be moved, resized, rotated, multi-selected, layered, recoloured, duplicated (Alt-drag) and deleted.
 - **Navigation:** scroll or pinch to zoom toward the cursor (switch the mouse wheel to scrolling in the menu). Pan with a trackpad, <kbd>Space</kbd>+drag, the middle mouse button or the Hand tool (<kbd>H</kbd>).
 - **Saving:** work autosaves in the browser and is restored on reopen. <kbd>Ctrl</kbd>+<kbd>S</kbd> downloads a `.glyph` project file (JSON), <kbd>Ctrl</kbd>+<kbd>O</kbd> opens one, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> exports a PNG.
 - Press <kbd>?</kbd> for all shortcuts.
 
 ## Architecture
 
-Vite + React + TypeScript. The only runtime dependencies are React and React DOM.
+Vite + React + TypeScript. Runtime dependencies: React, `perfect-freehand` (ink stroke outlines) and `@fontsource/patrick-hand` (self-hosted handwriting font).
 
 ```
 src/

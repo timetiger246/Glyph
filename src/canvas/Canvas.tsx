@@ -151,6 +151,7 @@ export function Canvas() {
       const target = e.target as Element;
       if (target.closest('.g-ui')) return; // floating UI
       stopViewportAnimation();
+      if (!getState().hintDismissed) setState({ hintDismissed: true });
       const s = getState();
       const p = toWorld(e);
       downAt = local(e);
@@ -251,8 +252,9 @@ export function Canvas() {
         case 'draw': {
           const before = snapshot();
           const el = createFreedraw(p, s.style);
-          setState({ elements: [...s.elements, el], selectedIds: [] });
-          drag = { kind: 'draw', id: el.id, points: [p], before };
+          const first = e.pointerType === 'pen' ? { ...p, p: e.pressure || 0.5 } : p;
+          setState({ elements: [...s.elements, { ...el, points: [{ x: 0, y: 0, ...(first.p !== undefined ? { p: first.p } : {}) }] }], selectedIds: [] });
+          drag = { kind: 'draw', id: el.id, points: [first], before };
           return;
         }
         case 'eraser': {
@@ -261,6 +263,18 @@ export function Canvas() {
           return;
         }
       }
+    };
+
+    // Freehand rendering is batched to one update per animation frame, however
+    // many pointer samples arrive, so long strokes never fall behind the pen.
+    let drawFrame = 0;
+    const flushDraw = (d: Extract<Drag, { kind: 'draw' }>) => {
+      drawFrame = 0;
+      const pts = d.points.slice();
+      updateElementsSilently((els) => els.map((el) => (el.id === d.id && el.type === 'draw' ? withWorldPoints(el, pts) : el)));
+    };
+    const scheduleDrawFlush = (d: Extract<Drag, { kind: 'draw' }>) => {
+      if (!drawFrame) drawFrame = requestAnimationFrame(() => flushDraw(d));
     };
 
     const eraseAt = (a: Point, b: Point) => {
@@ -386,14 +400,18 @@ export function Canvas() {
         }
         case 'draw': {
           const d = drag;
-          const last = d.points[d.points.length - 1];
-          if (Math.hypot(p.x - last.x, p.y - last.y) < 1 / s.viewport.zoom) return;
-          // Coalesced events give smoother strokes on fast movement.
+          // Use every sample the browser recorded between frames (coalesced events),
+          // not just one per pointermove, so fast strokes stay round and accurate.
           const evs = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
-          if (evs.length > 1) for (const ce of evs) d.points.push(toWorld(ce));
-          else d.points.push(p);
-          const pts = d.points;
-          updateElementsSilently((els) => els.map((el) => (el.id === d.id && el.type === 'draw' ? withWorldPoints(el, pts) : el)));
+          const samples = evs.length ? evs : [e];
+          const minDist = 0.5 / s.viewport.zoom;
+          for (const ev of samples) {
+            const q = toWorld(ev);
+            const last = d.points[d.points.length - 1];
+            if (Math.hypot(q.x - last.x, q.y - last.y) < minDist) continue;
+            d.points.push(ev.pointerType === 'pen' ? { ...q, p: ev.pressure || 0.5 } : q);
+          }
+          scheduleDrawFlush(d);
           return;
         }
         case 'erase':
@@ -439,10 +457,12 @@ export function Canvas() {
           break;
         }
         case 'draw': {
+          if (drawFrame) cancelAnimationFrame(drawFrame);
+          drawFrame = 0;
           const zoom = s.viewport.zoom;
-          updateElementsSilently((els) =>
-            els.map((el) => (el.id === d.id && el.type === 'draw' ? withWorldPoints(el, simplify(d.points, 0.4 / zoom)) : el)),
-          );
+          // Light simplification keeps files small without changing the visible stroke.
+          const pts = d.points.length > 8 ? simplify(d.points, 0.15 / zoom) : d.points;
+          updateElementsSilently((els) => els.map((el) => (el.id === d.id && el.type === 'draw' ? withWorldPoints(el, pts) : el)));
           pushHistory(d.before);
           break;
         }

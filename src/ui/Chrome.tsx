@@ -125,7 +125,7 @@ function MainMenu({ onClose }: { onClose: () => void }) {
         const s = getState();
         if (s.elements.length && !window.confirm('Start a new canvas? Export first if you want to keep this one.')) return;
         const before = snapshot();
-        resetState({ theme: s.theme, wheelZooms: s.wheelZooms, viewport: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 } });
+        resetState({ theme: s.theme, wheelZooms: s.wheelZooms, hintDismissed: true, viewport: { x: window.innerWidth / 2, y: window.innerHeight / 2, zoom: 1 } });
         clearHistory();
         pushHistory(before);
       })}
@@ -230,11 +230,10 @@ export function Toasts() {
 }
 
 export function EmptyHint() {
-  const empty = useApp((s) => s.elements.length === 0 && !s.editingId);
-  const caret = useApp((s) => !!s.caret);
-  if (!empty) return null;
+  const show = useApp((s) => s.elements.length === 0 && !s.editingId && !s.hintDismissed);
+  if (!show) return null;
   return (
-    <div className={`g-hint${caret ? ' dim' : ''}`} aria-hidden>
+    <div className="g-hint" aria-hidden>
       <div className="g-hint-mark">
         <LogoMark size={40} />
       </div>

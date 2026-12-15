@@ -91,6 +91,11 @@ function paintShape(ctx: CanvasRenderingContext2D, el: Exclude<GlyphElement, Tex
   if (!paths) return;
   const stroke = resolveColor(el.strokeColor, theme);
   const body = new Path2D(paths.body);
+  if (paths.ink) {
+    ctx.fillStyle = stroke;
+    ctx.fill(body);
+    return;
+  }
   if (paths.closed && el.fillStyle !== 'none') {
     ctx.save();
     ctx.globalAlpha *= el.fillStyle === 'tint' ? 0.16 : 1;
