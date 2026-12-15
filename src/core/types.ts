@@ -3,7 +3,7 @@ import type { RichDoc } from '../richtext/model';
 /** p: pen pressure (0..1) for freehand strokes drawn with a stylus. */
 export type Point = { x: number; y: number; p?: number };
 
-export type Tool = 'select' | 'hand' | 'text' | 'rectangle' | 'ellipse' | 'arrow' | 'line' | 'draw' | 'eraser';
+export type Tool = 'select' | 'hand' | 'text' | 'rectangle' | 'ellipse' | 'arrow' | 'line' | 'draw' | 'highlighter' | 'eraser';
 
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
 export type FillStyle = 'none' | 'tint' | 'solid';
@@ -51,6 +51,8 @@ export interface LinearElement extends BaseElement, ShapeStyle {
 export interface FreedrawElement extends BaseElement, ShapeStyle {
   type: 'draw';
   points: Point[];
+  /** A highlighter stroke: even width (strokeWidth = its full width), see-through, drawn behind text. */
+  highlight?: boolean;
 }
 
 export interface TextElement extends BaseElement {

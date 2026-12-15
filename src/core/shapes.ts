@@ -58,14 +58,41 @@ export function freedrawSize(strokeWidth: number): number {
   return strokeWidth * 1.6 + 2.2;
 }
 
+/** Full width of an ink stroke: pens scale their setting, highlighters use it as is. */
+export function inkWidth(el: Pick<FreedrawElement, 'strokeWidth' | 'highlight'>): number {
+  return el.highlight ? el.strokeWidth : freedrawSize(el.strokeWidth);
+}
+
+/** How see-through highlighter ink is. */
+export const HIGHLIGHT_ALPHA = 0.42;
+
+/** Classic highlighter inks: bright enough to read through in both themes. */
+export const HIGHLIGHT_COLORS = [
+  { v: '#ffd400', label: 'Yellow' },
+  { v: '#5ee35e', label: 'Green' },
+  { v: '#4cc3ff', label: 'Blue' },
+  { v: '#ff6fb5', label: 'Pink' },
+  { v: '#ff9f2e', label: 'Orange' },
+  { v: '#b08cff', label: 'Purple' },
+] as const;
+export const HIGHLIGHT_WIDTHS = [12, 18, 28] as const;
+
 /**
  * Freehand strokes are rendered as a filled outline (like ink): tapered ends,
  * width that follows pen pressure (or simulated pressure from speed with a
  * mouse/trackpad) and input smoothing, via perfect-freehand.
  */
-export function freedrawOutline(el: Pick<FreedrawElement, 'points' | 'strokeWidth'>, complete = true): string {
+export function freedrawOutline(el: Pick<FreedrawElement, 'points' | 'strokeWidth' | 'highlight'>, complete = true): string {
   const pts = el.points;
   if (!pts.length) return '';
+  if (el.highlight) {
+    // A marker: even width, no pressure, flat-ish ends.
+    const outline = getStroke(
+      pts.map((p) => [p.x, p.y, 0.5]),
+      { size: el.strokeWidth, thinning: 0, smoothing: 0.5, streamline: 0.5, simulatePressure: false, start: { cap: true }, end: { cap: true }, last: complete },
+    );
+    return outlineToPath(outline);
+  }
   const hasPressure = pts.some((p) => p.p !== undefined);
   const outline = getStroke(
     pts.map((p) => [p.x, p.y, p.p ?? 0.5]),
@@ -111,6 +138,8 @@ export interface ShapePaths {
   closed: boolean;
   /** Body is an ink outline: fill it with the stroke colour, don't stroke it. */
   ink?: boolean;
+  /** Highlighter ink: see-through, blends with what's under it. */
+  highlight?: boolean;
 }
 
 export function shapePaths(el: GlyphElement): ShapePaths | null {
@@ -130,7 +159,7 @@ export function shapePaths(el: GlyphElement): ShapePaths | null {
       return { body: polylinePath(pts), extras, closed: false };
     }
     case 'draw':
-      return { body: freedrawOutline(el), extras: [], closed: false, ink: true };
+      return { body: freedrawOutline(el), extras: [], closed: false, ink: true, highlight: !!el.highlight };
     default:
       return null;
   }

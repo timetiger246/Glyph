@@ -766,14 +766,14 @@ await test('Settings opens from the ☰ menu and remembers choices', async () =>
 
 await test('student-friendly toolbar: ranked order, number keys, tips, tooltips', async () => {
   const order = await page.$$eval('.g-dock [data-tool]', (els) => els.map((e) => e.dataset.tool));
-  eq(order, ['select', 'draw', 'text', 'eraser', 'arrow', 'rectangle', 'ellipse', 'line', 'hand'], 'most important tools first');
+  eq(order, ['select', 'draw', 'highlighter', 'text', 'eraser', 'arrow', 'rectangle', 'ellipse', 'line', 'hand'], 'most important tools first');
   eq(await page.textContent('[data-tool="draw"] .g-num'), '2', 'pen shows its number key');
   // Welcome tips mention drawing, and step aside once a tool is picked.
   assert((await page.textContent('.g-hint')).includes('Write by hand'), 'tips teach drawing');
   await page.keyboard.press('2');
   eq((await state()).tool, 'draw', '2 picks the pen');
   eq(await page.locator('.g-hint').count(), 0, 'tips hide when drawing');
-  for (const [k, t] of [['3', 'text'], ['4', 'eraser'], ['5', 'arrow'], ['6', 'rectangle'], ['8', 'line'], ['1', 'select']]) {
+  for (const [k, t] of [['3', 'highlighter'], ['4', 'text'], ['5', 'eraser'], ['6', 'arrow'], ['7', 'rectangle'], ['9', 'line'], ['1', 'select']]) {
     await page.keyboard.press(k);
     eq((await state()).tool, t, `${k} picks ${t}`);
   }
@@ -792,6 +792,42 @@ await test('student-friendly toolbar: ranked order, number keys, tips, tooltips'
   await page.evaluate(() => window.__glyph.setState({ smartWriteProgress: 0.5 }));
   assert((await page.textContent('.g-progress')).includes('30 of about 60 MB'), 'download progress');
   await page.screenshot({ path: join(out, 'student-ui.png') });
+});
+
+await test('highlighter: wide see-through marker that sits behind text and never becomes text', async () => {
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('Mitochondria');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__glyph.setState({ smartWrite: true }));
+  await page.keyboard.press('m');
+  eq((await state()).tool, 'highlighter', 'M picks the highlighter');
+  eq(await page.locator('.g-panel[aria-label="Highlighter"]').count(), 1, 'highlighter panel');
+  await page.click('.g-panel [aria-label="Green"]');
+  await page.click('.g-panel [aria-label="Wide"]');
+  await page.mouse.move(380, 312);
+  await page.mouse.down();
+  for (let x = 380; x <= 640; x += 10) await page.mouse.move(x, 312);
+  await page.mouse.up();
+  await page.waitForTimeout(1500);
+  const els = await elements();
+  const hl = els.find((e) => e.type === 'draw');
+  assert(hl && hl.highlight, 'stroke is a highlight');
+  eq([hl.strokeColor, hl.strokeWidth], ['#5ee35e', 28], 'chosen colour and width');
+  eq(els.map((e) => e.type), ['draw', 'text'], 'highlight goes behind the text');
+  eq((await state()).smartWriteBusy, false, 'Smart Write ignores highlights');
+  eq(await page.evaluate(() => getComputedStyle(document.querySelector('.g-hl')).mixBlendMode), 'multiply', 'multiplies on paper');
+  await page.screenshot({ path: join(out, 'highlighter.png') });
+  await page.reload();
+  await page.waitForSelector('.g-hl');
+  eq((await state()).highlightColor, '#5ee35e', 'colour remembered');
+  // The eraser still removes it.
+  await page.keyboard.press('e');
+  await page.mouse.move(620, 290);
+  await page.mouse.down();
+  await page.mouse.move(620, 330, { steps: 6 });
+  await page.mouse.up();
+  eq((await elements()).map((e) => e.type), ['text'], 'erased');
 });
 
 await test('eraser removes what it touches', async () => {

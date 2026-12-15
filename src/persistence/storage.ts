@@ -30,6 +30,8 @@ export function loadProjectIntoState(p: Project) {
     themeSystem: s.themeSystem,
     themeAnimation: s.themeAnimation,
     toolLocked: s.toolLocked,
+    highlightColor: s.highlightColor,
+    highlightWidth: s.highlightWidth,
   });
   clearHistory();
 }
@@ -53,6 +55,8 @@ export function restoreSession(): boolean {
       themeSystem,
       themeAnimation: ['auto', 'circle', 'fade', 'none'].includes(prefs.themeAnimation) ? prefs.themeAnimation : 'auto',
       toolLocked: !!prefs.toolLocked,
+      ...(typeof prefs.highlightColor === 'string' ? { highlightColor: prefs.highlightColor } : {}),
+      ...(typeof prefs.highlightWidth === 'number' && prefs.highlightWidth > 0 ? { highlightWidth: prefs.highlightWidth } : {}),
     });
     return !!raw;
   } catch (err) {
@@ -80,7 +84,7 @@ export function saveNow() {
   }
 }
 
-const PREF_KEYS = ['theme', 'wheelZooms', 'hintDismissed', 'smartWrite', 'themeSystem', 'themeAnimation', 'toolLocked'] as const;
+const PREF_KEYS = ['theme', 'wheelZooms', 'hintDismissed', 'smartWrite', 'themeSystem', 'themeAnimation', 'toolLocked', 'highlightColor', 'highlightWidth'] as const;
 type Prefs = Pick<AppState, (typeof PREF_KEYS)[number]>;
 const pickPrefs = (s: AppState): Prefs => Object.fromEntries(PREF_KEYS.map((k) => [k, s[k]])) as Prefs;
 

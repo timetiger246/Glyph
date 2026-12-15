@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import { cssColor } from '../core/colors';
-import { dashArray, shapePaths } from '../core/shapes';
+import { HIGHLIGHT_ALPHA, dashArray, shapePaths } from '../core/shapes';
 import { patchElement } from '../core/store';
 import type { GlyphElement, TextElement } from '../core/types';
 import { useTextEditor } from './useTextEditor';
@@ -36,7 +36,7 @@ const ShapeView = memo(function ShapeView({ el, fading }: { el: Exclude<GlyphEle
       }}
     >
       {paths.ink ? (
-        <path d={paths.body} fill={stroke} />
+        <path d={paths.body} fill={stroke} fillOpacity={paths.highlight ? HIGHLIGHT_ALPHA : undefined} className={paths.highlight ? 'g-hl' : undefined} />
       ) : (
       <path
         d={paths.body}

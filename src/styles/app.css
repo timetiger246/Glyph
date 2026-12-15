@@ -1498,3 +1498,6 @@ kbd {
   border-radius: 3px;
   transition: width 0.2s ease;
 }
+
+/* Highlighter ink multiplies on paper like a real marker, so text under it stays dark. */
+:root:not([data-theme='dark']) .g-hl { mix-blend-mode: multiply; }

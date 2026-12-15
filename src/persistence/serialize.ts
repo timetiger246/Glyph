@@ -105,7 +105,7 @@ export function validateElement(raw: unknown): GlyphElement | null {
     case 'draw': {
       const points = validPoints(r.points);
       if (!points.length) return null;
-      return { ...base, ...shape, type: 'draw', points };
+      return { ...base, ...shape, type: 'draw', points, ...(r.highlight === true ? { highlight: true } : {}) };
     }
     default:
       return null;

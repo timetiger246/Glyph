@@ -29,6 +29,7 @@ export const COMMANDS: Record<string, () => void> = {
   'tool.arrow': tool('arrow'),
   'tool.line': tool('line'),
   'tool.draw': tool('draw'),
+  'tool.highlighter': tool('highlighter'),
   'tool.eraser': tool('eraser'),
   'tool.keep': () => setState({ toolLocked: !getState().toolLocked }),
   'edit.undo': undo,

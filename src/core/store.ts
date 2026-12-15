@@ -43,6 +43,9 @@ export interface AppState {
   /** Follow the operating system's light/dark setting. */
   themeSystem: boolean;
   themeAnimation: ThemeAnimation;
+  /** Highlighter colour and width (kept apart from the pen's). */
+  highlightColor: string;
+  highlightWidth: number;
   smartWriteBusy: boolean;
   /** 0..1 while Smart Write's model downloads, otherwise null. */
   smartWriteProgress: number | null;
@@ -78,6 +81,8 @@ export const initialState: AppState = {
   smartWrite: false,
   themeSystem: false,
   themeAnimation: 'auto',
+  highlightColor: '#ffd400',
+  highlightWidth: 18,
   smartWriteBusy: false,
   smartWriteProgress: null,
   contextMenu: null,

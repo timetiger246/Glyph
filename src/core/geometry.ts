@@ -1,3 +1,4 @@
+import { inkWidth } from './shapes';
 import type { GlyphElement, Point, Viewport } from './types';
 
 export interface Box {
@@ -126,7 +127,7 @@ export function hitTest(el: GlyphElement, p: Point, tol: number): boolean {
     case 'line':
     case 'arrow':
     case 'draw': {
-      const t = tol + (el.type === 'draw' ? (el.strokeWidth * 1.6 + 2.2) / 2 : el.strokeWidth / 2);
+      const t = tol + (el.type === 'draw' ? inkWidth(el) / 2 : el.strokeWidth / 2);
       const pts = el.points;
       if (pts.length === 1) return Math.hypot(l.x - pts[0].x, l.y - pts[0].y) <= t;
       for (let i = 1; i < pts.length; i++) if (distToSegment(l, pts[i - 1], pts[i]) <= t) return true;

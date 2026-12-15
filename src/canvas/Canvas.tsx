@@ -5,7 +5,7 @@ import {
   endEditing,
 } from '../core/actions';
 import { createFreedraw, createLinear, createShape, isLinear, withWorldPoints, worldPoints } from '../core/elements';
-import { boxContains, commonBounds, elementBounds, hitTest, screenToWorld, snapAngle, center, type Box } from '../core/geometry';
+import { boxContains, boxesIntersect, commonBounds, elementBounds, hitTest, screenToWorld, snapAngle, center, type Box } from '../core/geometry';
 import { simplify } from '../core/shapes';
 import {
   getState, pushHistory, setState, shallowArrayEq, snapshot, toast, updateElementsSilently, useApp,
@@ -32,6 +32,17 @@ type Drag =
 
 const DRAG_THRESHOLD = 3;
 let lastLockedHint = 0;
+
+/** Moves a highlighter stroke just below the lowest text box it overlaps, so the words stay crisp on top. */
+function behindText(els: GlyphElement[], hl: GlyphElement): GlyphElement[] {
+  const b = elementBounds(hl);
+  const i = els.findIndex((e) => e.type === 'text' && boxesIntersect(elementBounds(e), b));
+  const at = els.indexOf(hl);
+  if (i < 0 || i > at) return els;
+  const out = els.filter((e) => e !== hl);
+  out.splice(i, 0, hl);
+  return out;
+}
 
 /** Topmost element under a world point. Locked objects are ignored unless asked for. */
 export function hitElement(p: Point, zoom: number, els = getState().elements, includeLocked = false): GlyphElement | null {
@@ -256,10 +267,14 @@ export function Canvas() {
           drag = { kind: 'create', id: el.id, origin: p, before };
           return;
         }
+        case 'highlighter':
         case 'draw': {
-          holdConversion();
+          const hl = s.tool === 'highlighter';
+          if (!hl) holdConversion();
           const before = snapshot();
-          const el = createFreedraw(p, s.style);
+          const el = hl
+            ? { ...createFreedraw(p, { ...s.style, opacity: 1 }), strokeColor: s.highlightColor, strokeWidth: s.highlightWidth, highlight: true }
+            : createFreedraw(p, s.style);
           const first = e.pointerType === 'pen' ? { ...p, p: e.pressure || 0.5 } : p;
           setState({ elements: [...s.elements, { ...el, points: [{ x: 0, y: 0, ...(first.p !== undefined ? { p: first.p } : {}) }] }], selectedIds: [] });
           drag = { kind: 'draw', id: el.id, points: [first], before };
@@ -473,9 +488,13 @@ export function Canvas() {
           const zoom = s.viewport.zoom;
           // Light simplification keeps files small without changing the visible stroke.
           const pts = d.points.length > 8 ? simplify(d.points, 0.15 / zoom) : d.points;
-          updateElementsSilently((els) => els.map((el) => (el.id === d.id && el.type === 'draw' ? withWorldPoints(el, pts) : el)));
+          updateElementsSilently((els) => {
+            const next = els.map((el) => (el.id === d.id && el.type === 'draw' ? withWorldPoints(el, pts) : el));
+            const done = next.find((el) => el.id === d.id);
+            return done?.type === 'draw' && done.highlight ? behindText(next, done) : next;
+          });
           pushHistory(d.before);
-          queueStroke(d.id);
+          if (!getState().elements.find((el) => el.id === d.id && el.type === 'draw' && el.highlight)) queueStroke(d.id);
           break;
         }
         case 'erase': {

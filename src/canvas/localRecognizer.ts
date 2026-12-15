@@ -4,7 +4,7 @@
  */
 import { worldPoints } from '../core/elements';
 import { boundsOfPoints, elementBounds, type Box } from '../core/geometry';
-import { freedrawSize } from '../core/shapes';
+import { inkWidth } from '../core/shapes';
 import { setState, toast } from '../core/store';
 import type { FreedrawElement } from '../core/types';
 import type { WorkerRequest, WorkerResponse } from './handwriting.worker';
@@ -111,7 +111,7 @@ function renderLine(strokes: FreedrawElement[]): { width: number; height: number
   ctx.lineJoin = 'round';
   for (const s of strokes) {
     const pts = worldPoints(s);
-    ctx.lineWidth = Math.min(6, Math.max(2.5, freedrawSize(s.strokeWidth) * scale * 0.6));
+    ctx.lineWidth = Math.min(6, Math.max(2.5, inkWidth(s) * scale * 0.6));
     ctx.beginPath();
     pts.forEach((p, i) => {
       const x = (p.x - b.x) * scale + pad;

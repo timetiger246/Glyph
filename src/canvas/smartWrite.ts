@@ -96,7 +96,7 @@ export async function convertPending() {
   const ids = new Set(pending);
   pending = [];
   if (!ids.size) return;
-  const strokes = getState().elements.filter((e): e is FreedrawElement => e.type === 'draw' && ids.has(e.id));
+  const strokes = getState().elements.filter((e): e is FreedrawElement => e.type === 'draw' && !e.highlight && ids.has(e.id));
   if (!strokes.length) return;
   await convertStrokes(strokes);
 }

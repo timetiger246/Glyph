@@ -1,7 +1,8 @@
 import { applyStyle, deleteSelected, duplicateSelected, lockElements, patchSelected, reorder } from '../core/actions';
 import { PALETTE, PALETTE_TOKENS, cssColor } from '../core/colors';
 import { isLinear } from '../core/elements';
-import { getState, selectedElements, shallowArrayEq, useApp } from '../core/store';
+import { getState, selectedElements, setState, shallowArrayEq, useApp } from '../core/store';
+import { HIGHLIGHT_COLORS, HIGHLIGHT_WIDTHS } from '../core/shapes';
 import type { FreedrawElement, GlyphElement, StyleDefaults } from '../core/types';
 import { convertStrokes, setSmartWrite } from '../canvas/smartWrite';
 import { MOD } from './Chrome';
@@ -54,6 +55,58 @@ const dashIcon = (d?: string) => (
   </svg>
 );
 
+function HighlighterPanel({ sel }: { sel: FreedrawElement[] }) {
+  const color = useApp((s) => s.highlightColor);
+  const width = useApp((s) => s.highlightWidth);
+  const curColor = sel[0]?.strokeColor ?? color;
+  const curWidth = sel[0]?.strokeWidth ?? width;
+  const set = (patch: { strokeColor?: string; strokeWidth?: number }) => {
+    // Remember the choice for the next stroke, and restyle any selected highlights.
+    setState({ ...(patch.strokeColor ? { highlightColor: patch.strokeColor } : {}), ...(patch.strokeWidth ? { highlightWidth: patch.strokeWidth } : {}) });
+    if (sel.length) patchSelected((e) => (e.type === 'draw' && e.highlight ? { ...e, ...patch } : e));
+  };
+  return (
+    <aside className="g-ui g-panel scroll" aria-label="Highlighter">
+      <section>
+        <h4>Highlighter</h4>
+        <div className="g-swatches" role="radiogroup" aria-label="Highlighter colour">
+          {HIGHLIGHT_COLORS.map((c) => (
+            <button
+              key={c.v}
+              className={`g-swatch${curColor === c.v ? ' on' : ''}`}
+              style={{ ['--sw' as string]: c.v }}
+              onClick={() => set({ strokeColor: c.v })}
+              role="radio"
+              aria-checked={curColor === c.v}
+              aria-label={c.label}
+              data-tip={c.label}
+            />
+          ))}
+        </div>
+      </section>
+      <section>
+        <h4>Thickness</h4>
+        <Seg
+          label="Highlighter thickness"
+          value={curWidth}
+          onPick={(v) => set({ strokeWidth: v })}
+          options={HIGHLIGHT_WIDTHS.map((w, i) => ({ v: w, label: ['Thin', 'Medium', 'Wide'][i], icon: widthIcon(3 + i * 3) }))}
+        />
+      </section>
+      {sel.length > 0 && (
+        <section>
+          <h4>Actions</h4>
+          <div className="g-seg tight">
+            <button className="g-btn sm" onClick={duplicateSelected} data-tip={`Duplicate (${MOD}+D)`} aria-label="Duplicate"><I.duplicate /></button>
+            <button className="g-btn sm" onClick={() => lockElements(getState().selectedIds)} data-tip={`Lock (${MOD}+⇧+L)`} aria-label="Lock"><I.lock /></button>
+            <button className="g-btn sm danger" onClick={deleteSelected} data-tip="Delete (Del)" aria-label="Delete"><I.trash /></button>
+          </div>
+        </section>
+      )}
+    </aside>
+  );
+}
+
 export function PropertiesPanel() {
   const tool = useApp((s) => s.tool);
   const editing = useApp((s) => !!s.editingId);
@@ -61,6 +114,8 @@ export function PropertiesPanel() {
   const style = useApp((s) => s.style);
   const smartWrite = useApp((s) => s.smartWrite);
   const shapes = sel.filter((e) => e.type !== 'text') as Exclude<GlyphElement, { type: 'text' }>[];
+  const highlights = sel.filter((e): e is FreedrawElement => e.type === 'draw' && !!e.highlight);
+  if (!editing && (tool === 'highlighter' || (sel.length > 0 && highlights.length === sel.length))) return <HighlighterPanel sel={highlights} />;
   const showShape = SHAPE_TOOLS.has(tool) || shapes.length > 0;
   if (editing || (!showShape && sel.length === 0)) return null;
 

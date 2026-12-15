@@ -8,7 +8,7 @@
  */
 import { cssColor, paletteCssVars, resolveColor, type Theme } from '../core/colors';
 import { commonBounds } from '../core/geometry';
-import { dashArray, shapePaths } from '../core/shapes';
+import { HIGHLIGHT_ALPHA, dashArray, shapePaths } from '../core/shapes';
 import type { GlyphElement, TextElement } from '../core/types';
 import { renderDoc } from '../richtext/dom';
 import { FONT_CLASS } from '../canvas/ElementView';
@@ -92,8 +92,14 @@ function paintShape(ctx: CanvasRenderingContext2D, el: Exclude<GlyphElement, Tex
   const stroke = resolveColor(el.strokeColor, theme);
   const body = new Path2D(paths.body);
   if (paths.ink) {
+    ctx.save();
+    if (paths.highlight) {
+      ctx.globalAlpha *= HIGHLIGHT_ALPHA;
+      if (theme === 'light') ctx.globalCompositeOperation = 'multiply';
+    }
     ctx.fillStyle = stroke;
     ctx.fill(body);
+    ctx.restore();
     return;
   }
   if (paths.closed && el.fillStyle !== 'none') {

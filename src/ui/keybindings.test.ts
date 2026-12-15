@@ -34,13 +34,13 @@ describe('keybindings', () => {
     const taken = assignCombo('tool.draw', 'R');
     expect(taken).toEqual(['Rectangle']);
     expect(actionForCombo('R', 'canvas')).toBe('tool.draw');
-    expect(bindingsFor('tool.rectangle')).toEqual(['6']);
+    expect(bindingsFor('tool.rectangle')).toEqual(['7']);
     assignCombo('tool.draw', 'D', 'P');
     expect(bindingsFor('tool.draw')).toEqual(['D', '2', 'R']);
     removeCombo('tool.draw', '2');
     expect(bindingsFor('tool.draw')).toEqual(['D', 'R']);
     resetAllBindings();
-    expect(bindingsFor('tool.rectangle')).toEqual(['R', '6']);
+    expect(bindingsFor('tool.rectangle')).toEqual(['R', '7']);
     expect(bindingsFor('tool.draw')).toEqual(['P', '2']);
   });
 

@@ -32,6 +32,7 @@ function Tip({ label, keys }: { label: string; keys?: string }) {
 const TOOLS: { tool: Tool; label: string; icon: () => React.ReactElement; group?: true }[] = [
   { tool: 'select', label: 'Select', icon: I.select },
   { tool: 'draw', label: 'Draw', icon: I.draw, group: true },
+  { tool: 'highlighter', label: 'Highlighter', icon: I.highlighter },
   { tool: 'text', label: 'Text', icon: I.text },
   { tool: 'eraser', label: 'Eraser', icon: I.eraser },
   { tool: 'arrow', label: 'Arrow', icon: I.arrow, group: true },

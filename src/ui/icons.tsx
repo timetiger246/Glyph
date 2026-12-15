@@ -49,6 +49,13 @@ export const I = {
       <path d="M4 17c2.5-4 4.5-9 7-9s.5 8 3 8 3-5 6-6" />
     </Icon>
   ),
+  highlighter: () => (
+    <Icon>
+      <path d="M9.5 15.5 6 19h4l2-2" />
+      <path d="m9 14 8.5-8.5a2.1 2.1 0 0 1 3 3L12 17z" />
+      <path d="M4 21h7" strokeWidth={3} opacity={0.45} />
+    </Icon>
+  ),
   eraser: () => (
     <Icon>
       <path d="M8.5 19.5h11M4.9 14.6l8.5-8.5a2 2 0 012.8 0l3.2 3.2a2 2 0 010 2.8L13 18.5a3 3 0 01-4.2 0l-3.9-3.9z" />

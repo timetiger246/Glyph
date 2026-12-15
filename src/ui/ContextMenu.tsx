@@ -91,7 +91,7 @@ function lockedItems(id: string): Item[] {
 function selectionItems(): Item[] {
   const sel = selectedElements();
   const one = sel.length === 1 ? sel[0] : null;
-  const strokes = sel.filter((e): e is FreedrawElement => e.type === 'draw');
+  const strokes = sel.filter((e): e is FreedrawElement => e.type === 'draw' && !e.highlight);
   return [
     { label: 'Cut', icon: <I.scissors />, keys: `${MOD}+X`, run: () => void copySelectionToClipboard(true) },
     { label: 'Copy', icon: <I.copy />, keys: `${MOD}+C`, run: () => void copySelectionToClipboard() },
