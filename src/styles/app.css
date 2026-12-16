@@ -2151,3 +2151,6 @@ kbd {
   background: #30a46c;
   vertical-align: middle;
 }
+.g-share-start .g-primary {
+  flex: none;
+}

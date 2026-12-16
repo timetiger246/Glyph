@@ -327,7 +327,7 @@ export function Toasts() {
 export function EmptyHint() {
   // Only on a fresh, empty board while the Select tool is on: once a student
   // picks the pen or any other tool, the tips get out of the way.
-  const show = useApp((s) => s.elements.length === 0 && !s.editingId && !s.hintDismissed && s.tool === 'select');
+  const show = useApp((s) => s.elements.length === 0 && !s.editingId && !s.hintDismissed && s.tool === 'select' && !s.dialog);
   useBindings();
   if (!show) return null;
   const draw = numberKey('tool.draw') ?? keysFor('tool.draw');
