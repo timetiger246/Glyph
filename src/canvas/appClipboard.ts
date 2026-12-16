@@ -14,7 +14,7 @@ import type { GlyphElement, Point, TextElement } from '../core/types';
 import { validateElements } from '../persistence/serialize';
 import { parseClipboard } from '../richtext/clipboard';
 import { docToHtml, escapeHtml } from '../richtext/html';
-import { docText } from '../richtext/model';
+import { docPlainText } from '../richtext/model';
 import { smartWrap } from './smartWrap';
 
 const ELEMENTS_ATTR = 'data-glyph-elements';
@@ -39,7 +39,7 @@ function payloadFor(els: GlyphElement[]): Payload {
 
 function plainFor(els: GlyphElement[]): string {
   const texts = els.filter((e): e is TextElement => e.type === 'text');
-  if (texts.length) return texts.map((t) => docText(t.doc)).join('\n\n');
+  if (texts.length) return texts.map((t) => docPlainText(t.doc)).join('\n\n');
   return JSON.stringify(payloadFor(els));
 }
 

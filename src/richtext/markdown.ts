@@ -119,7 +119,8 @@ export function markdownToDoc(text: string, opts: { baseSize?: number } = {}): R
     if (display !== undefined) {
       // Display math gets its own line(s), like in the chat app.
       if (!b.atLineStart()) b.newline();
-      const lines = display.trim().split(/\\\\\s*|\n+/).filter((l) => l.trim());
+      // Inside \[ … \] a newline is just a space in LaTeX; only \\ starts a new line.
+      const lines = display.trim().split(/\\\\/).map((l) => l.replace(/\s*\n\s*/g, ' ')).filter((l) => l.trim());
       lines.forEach((l, i) => {
         if (i > 0) b.newline();
         b.appendDoc(latexToDoc(l.replace(/&/g, '')));

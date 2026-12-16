@@ -882,6 +882,50 @@ await test('Smart Highlight snaps a rough swipe onto the words it touched', asyn
   assert(last.points.length > 2, 'raw stroke kept when off');
 });
 
+await test('LaTeX fractions paste as real stacked fractions that edit, copy and export', async () => {
+  const latex = '\\[\n8g\\ H_2\n\\times\\frac{1mol\\ H_2}{2.016g\\ H_2}\n\\times\\frac{2mol\\ H_2O}{2mol\\ H_2}\n\\times\\frac{18.02g\\ H_2O}{1mol\\ H_2O}\n\\]';
+  await setClipboard('', latex);
+  await page.keyboard.press(`${MOD}+V`);
+  await page.waitForSelector('.g-text .m-frac');
+  eq(await page.locator('.g-text .m-frac').count(), 3, 'three fractions');
+  const els = await elements();
+  eq(els[0].doc.paragraphs.length, 1, 'one line, like the LaTeX');
+  // Numerator sits above the denominator.
+  const geo = await page.evaluate(() => {
+    const f = document.querySelector('.g-text .m-frac');
+    const n = f.shadowRoot.querySelector('.n').getBoundingClientRect();
+    const d = f.shadowRoot.querySelector('.d').getBoundingClientRect();
+    return { stacked: n.bottom <= d.top + 1, text: f.shadowRoot.querySelector('.n').textContent };
+  });
+  assert(geo.stacked, 'stacked');
+  eq(geo.text, '1mol H2', 'numerator text');
+  await page.screenshot({ path: join(out, 'latex-fractions.png') });
+  // Edit: caret after the last fraction, type, then Backspace removes text and then the whole fraction.
+  const tb = await page.locator('.g-text').boundingBox();
+  await page.mouse.dblclick(tb.x + 20, tb.y + tb.height / 2);
+  await page.waitForSelector('.g-text.editing');
+  await page.keyboard.press(`${MOD}+End`);
+  await page.keyboard.type(' = 72g');
+  let p = (await elements())[0].doc.paragraphs[0].runs;
+  eq(p[p.length - 1].text.endsWith(' = 72g') && !p[p.length - 1].marks.frac, true, 'typed text is plain');
+  for (let i = 0; i < 7; i++) await page.keyboard.press('Backspace');
+  await page.keyboard.press('Escape');
+  eq(await page.locator('.g-text .m-frac').count(), 2, 'backspace deletes a fraction as one piece');
+  // Copy as text writes fractions out.
+  await page.mouse.click(tb.x + 20, tb.y + tb.height / 2);
+  await page.keyboard.press(`${MOD}+C`);
+  const clip = await readClipboard();
+  assert(clip['text/plain'].includes('(1mol H2)/(2.016g H2)'), `plain copy (${clip['text/plain']})`);
+  // Survives reload and exports with the bars.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.waitForSelector('.g-text .m-frac');
+  await page.keyboard.press(`${MOD}+Shift+E`);
+  await page.waitForSelector('.g-export-preview canvas');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('text=Download PNG')]);
+  await (await import('node:fs/promises')).copyFile(await download.path(), join(out, 'latex-fractions-export.png'));
+});
+
 await test('paper backgrounds: pick from the menu, saved with the board', async () => {
   await page.click('.g-menu-btn');
   for (const [name, paper] of [['Lined', 'lined'], ['Graph', 'graph'], ['Cornell', 'cornell']]) {

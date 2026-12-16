@@ -24,7 +24,17 @@ export interface Marks {
   va?: Script; // vertical alignment (subscript / superscript)
   color?: string; // palette token or CSS colour
   size?: number; // font size in world px; falls back to the element's size
+  /** A stacked fraction. The run's text is a single FRAC_CHAR placeholder. */
+  frac?: Frac;
 }
+
+export interface Frac {
+  n: Run[];
+  d: Run[];
+}
+
+/** Stands in for a fraction in paragraph text (one character, so caret maths stays simple). */
+export const FRAC_CHAR = '\uFFFC';
 
 export type MarkKey = keyof Marks;
 export type BoolMarkKey = 'b' | 'i' | 'u' | 's' | 'code';
@@ -81,7 +91,10 @@ export function marksEqual(a: Marks, b: Marks): boolean {
     !!a.code === !!b.code &&
     a.va === b.va &&
     a.color === b.color &&
-    a.size === b.size
+    a.size === b.size &&
+    // Fractions are atoms: two of them must never merge into one run.
+    !a.frac &&
+    !b.frac
   );
 }
 
@@ -92,7 +105,34 @@ export function cleanMarks(m: Marks): Marks {
   if (m.va === 'sub' || m.va === 'sup') out.va = m.va;
   if (typeof m.color === 'string' && m.color) out.color = m.color;
   if (typeof m.size === 'number' && Number.isFinite(m.size) && m.size > 0) out.size = m.size;
+  const f = m.frac as Frac | undefined;
+  if (f && typeof f === 'object' && Array.isArray(f.n) && Array.isArray(f.d)) out.frac = { n: cleanInnerRuns(f.n), d: cleanInnerRuns(f.d) };
   return out;
+}
+
+/** Runs inside a fraction: plain formatted text, no nested fractions. */
+function cleanInnerRuns(runs: unknown[]): Run[] {
+  return runs
+    .filter((r): r is Run => !!r && typeof (r as Run).text === 'string' && !!(r as Run).text)
+    .map((r) => {
+      const { frac: _f, ...marks } = cleanMarks((r.marks ?? {}) as Marks);
+      return { text: r.text.replaceAll(FRAC_CHAR, ''), marks };
+    });
+}
+
+export function withoutFrac(m: Marks): Marks {
+  if (!m.frac) return m;
+  const { frac: _f, ...rest } = m;
+  return rest;
+}
+
+/** Plain-text form of a fraction, e.g. "(1 mol)/(2.016 g)". */
+export function fracText(f: Frac): string {
+  const wrap = (runs: Run[]) => {
+    const t = runs.map((r) => r.text).join('').trim();
+    return /^[\w.]+$/.test(t) ? t : `(${t})`;
+  };
+  return `${wrap(f.n)}/${wrap(f.d)}`;
 }
 
 export function applyPatch(m: Marks, patch: MarksPatch): Marks {
@@ -134,6 +174,11 @@ export function docText(doc: RichDoc): string {
   return doc.paragraphs.map(paragraphText).join('\n');
 }
 
+/** Text for the outside world: fractions written out as (a)/(b). */
+export function docPlainText(doc: RichDoc): string {
+  return doc.paragraphs.map((p) => p.runs.map((r) => (r.marks.frac ? fracText(r.marks.frac) : r.text)).join('')).join('\n');
+}
+
 export function isDocEmpty(doc: RichDoc): boolean {
   return doc.paragraphs.every((p) => paragraphText(p).trim() === '');
 }
@@ -160,12 +205,12 @@ export function marksAt(doc: RichDoc, pos: Pos): Marks {
   let acc = 0;
   let last: Marks = par.runs[0]?.marks ?? {};
   for (const r of par.runs) {
-    if (pos.o > acc && pos.o <= acc + r.text.length) return { ...r.marks };
+    if (pos.o > acc && pos.o <= acc + r.text.length) return { ...withoutFrac(r.marks) };
     acc += r.text.length;
     if (r.text.length) last = r.marks;
-    if (pos.o === 0) return { ...r.marks };
+    if (pos.o === 0) return { ...withoutFrac(r.marks) };
   }
-  return { ...last };
+  return { ...withoutFrac(last) };
 }
 
 /** Calls fn for each (run fragment, marks) inside the range. */
@@ -233,15 +278,28 @@ export function markState(doc: RichDoc, range: Range): MarkState {
 export function normalizeParagraph(par: Paragraph): Paragraph {
   const runs: Run[] = [];
   let fallback: Marks | null = null;
+  const push = (text: string, marks: Marks) => {
+    if (!text) return;
+    const prev = runs[runs.length - 1];
+    if (prev && marksEqual(prev.marks, marks)) prev.text += text;
+    else runs.push({ text, marks });
+  };
   for (const r of par.runs) {
     const marks = cleanMarks(r.marks);
     if (!r.text) {
-      fallback ??= marks;
+      fallback ??= withoutFrac(marks);
       continue;
     }
-    const prev = runs[runs.length - 1];
-    if (prev && marksEqual(prev.marks, marks)) prev.text += r.text;
-    else runs.push({ text: r.text, marks });
+    if (!marks.frac) {
+      // A placeholder without its fraction is meaningless: drop it.
+      push(r.text.includes(FRAC_CHAR) ? r.text.replaceAll(FRAC_CHAR, '') : r.text, marks);
+      continue;
+    }
+    // Each fraction is its own one-character run; other text typed into it loses the fraction.
+    for (const part of r.text.split(/(\uFFFC)/)) {
+      if (part === FRAC_CHAR) runs.push({ text: FRAC_CHAR, marks });
+      else push(part, withoutFrac(marks));
+    }
   }
   if (runs.length === 0) runs.push({ text: '', marks: fallback ?? {} });
   const out: Paragraph = { runs };

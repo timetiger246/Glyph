@@ -1,3 +1,4 @@
+import { docPlainText } from './model';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -111,7 +112,21 @@ describe('clipboard: Markdown + LaTeX from AI chat copy buttons', () => {
 
   it('converts inline math, fractions, Greek and chemistry', () => {
     const doc = parseClipboard({ text: 'Energy \\(E = \\frac{hc}{\\lambda}\\) and $x_1^2$ and \\(\\ce{SO4^2-}\\).' })!;
-    expect(show(doc)).toEqual(['Energy E = hc/λ and x[1:sub][2:sup] and SO[4:sub][2−:sup].']);
+    expect(show(doc)).toEqual(['Energy E = {hc|λ} and x[1:sub][2:sup] and SO[4:sub][2−:sup].']);
+  });
+
+  it('stacks fractions in multi-line display math (stoichiometry)', () => {
+    const text = '\\[\n8g\\ H_2\n\\times\\frac{1mol\\ H_2}{2.016g\\ H_2}\n\\times\\frac{2mol\\ H_2O}{2mol\\ H_2}\n\\times\\frac{18.02g\\ H_2O}{1mol\\ H_2O}\n\\]';
+    const doc = parseClipboard({ text })!;
+    expect(show(doc)).toEqual([
+      '8g H[2:sub] ×{1mol H[2:sub]|2.016g H[2:sub]} ×{2mol H[2:sub]O|2mol H[2:sub]} ×{18.02g H[2:sub]O|1mol H[2:sub]O}',
+    ]);
+    // Copying it out writes the fractions as text.
+    expect(docPlainText(doc)).toBe('8g H2 ×(1mol H2)/(2.016g H2) ×(2mol H2O)/(2mol H2) ×(18.02g H2O)/(1mol H2O)');
+  });
+
+  it('keeps nested fractions readable inside a stacked one', () => {
+    expect(show(parseClipboard({ text: '$\\frac{\\frac{a}{b}}{c}$' })!)).toEqual(['{a/b|c}']);
   });
 
   it('leaves money amounts alone', () => {

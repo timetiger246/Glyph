@@ -9,7 +9,7 @@
  * `latexToDoc` converts small LaTeX snippets (e.g. Wikipedia's math alt text)
  * into a rich-text fragment.
  */
-import { cleanMarks, docFromText, normalizeParagraph, paragraphLength, type Marks, type Paragraph, type Pos, type RichDoc, type Run, type Script } from './model';
+import { cleanMarks, docFromText, normalizeParagraph, paragraphLength, type Marks, type Paragraph, type Pos, type RichDoc, type Run, type Script, FRAC_CHAR, normalizeDoc } from './model';
 
 const ELEMENTS = new Set(
   (
@@ -329,8 +329,10 @@ function wrapIfLong(raw: string) {
 }
 
 /** Converts LaTeX to plain text with ^{} / _{} markers preserved for formatScience. */
-export function latexToMarkup(src: string): { text: string; chem: boolean } {
+export function latexToMarkup(src: string, opts: { stackFractions?: boolean } = {}): { text: string; chem: boolean; fracs: [string, string][] } {
   let chem = false;
+  const fracs: [string, string][] = [];
+  let depth = 0;
   const conv = (s: string): string => {
     let out = '';
     let i = 0;
@@ -348,7 +350,15 @@ export function latexToMarkup(src: string): { text: string; chem: boolean } {
           const [a, i1] = readGroup(s, i);
           const [b, i2] = readGroup(s, i1);
           i = i2;
-          out += `${wrapIfLong(conv(a))}/${wrapIfLong(conv(b))}`;
+          if (opts.stackFractions && depth === 0) {
+            // Outermost fractions become real stacked fractions (a private-use marker for now).
+            out += String.fromCharCode(FRAC_BASE + fracs.length);
+            fracs.push([a, b]);
+          } else {
+            depth++;
+            out += `${wrapIfLong(conv(a))}/${wrapIfLong(conv(b))}`;
+            depth--;
+          }
         } else if (cmd === 'sqrt') {
           const [a, i1] = readGroup(s, i);
           i = i1;
@@ -390,11 +400,26 @@ export function latexToMarkup(src: string): { text: string; chem: boolean } {
   const text = conv(src.trim().replace(/^\{\\displaystyle\s*/, '{').replace(/^\$+|\$+$/g, ''))
     .replace(/\s+/g, ' ')
     .trim();
-  return { text, chem };
+  return { text, chem, fracs };
 }
 
-export function latexToDoc(src: string, marks: Marks = {}): RichDoc {
-  const { text, chem } = latexToMarkup(src);
-  const doc = docFromText(text, marks);
-  return formatScience(doc, undefined, { chemistry: chem, scripts: true, symbols: chem });
+const FRAC_BASE = 0xe000;
+
+/** Converts LaTeX to rich text. Fractions are stacked unless `linear` is set. */
+export function latexToDoc(src: string, marks: Marks = {}, opts: { linear?: boolean } = {}): RichDoc {
+  const { text, chem, fracs } = latexToMarkup(src, { stackFractions: !opts.linear });
+  const doc = formatScience(docFromText(text, marks), undefined, { chemistry: chem, scripts: true, symbols: chem });
+  if (!fracs.length) return doc;
+  const side = (s: string) => latexToDoc(s, {}, { linear: true }).paragraphs.flatMap((p) => p.runs);
+  const built = fracs.map(([a, b]) => ({ n: side(a), d: side(b) }));
+  const paragraphs = doc.paragraphs.map((p) => ({
+    ...p,
+    runs: p.runs.flatMap((r) =>
+      r.text.split(/([\ue000-\uf8ff])/).filter(Boolean).map((part) => {
+        const k = part.charCodeAt(0) - FRAC_BASE;
+        return part.length === 1 && built[k] ? { text: FRAC_CHAR, marks: { ...r.marks, frac: built[k] } } : { text: part, marks: r.marks };
+      }),
+    ),
+  }));
+  return normalizeDoc({ paragraphs });
 }

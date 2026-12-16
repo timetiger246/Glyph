@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyMarks, deleteRange, docFromText, docText, insertFragment, insertText, markState, marksAt, normalizeDoc,
+  FRAC_CHAR, normalizeParagraph, applyMarks, deleteRange, docFromText, docText, insertFragment, insertText, markState, marksAt, normalizeDoc,
   sliceDoc, splitParagraph, setAlign, toggleMarkPatch, type RichDoc,
 } from './model';
 import { show } from './testutil';
@@ -96,5 +96,18 @@ describe('rich text model', () => {
   it('aligns paragraphs', () => {
     const doc = setAlign(docFromText('a\nb\nc'), 1, 2, 'center');
     expect(doc.paragraphs.map((p) => p.align)).toEqual([undefined, 'center', 'center']);
+  });
+});
+
+describe('fractions', () => {
+  const frac = { n: [{ text: '1', marks: {} }], d: [{ text: '2', marks: {} }] };
+  it('stay one atom each and never swallow typed text', () => {
+    const p = normalizeParagraph({ runs: [{ text: `${FRAC_CHAR}${FRAC_CHAR}ab`, marks: { frac } }] });
+    expect(p.runs.map((r) => [r.text, !!r.marks.frac])).toEqual([[FRAC_CHAR, true], [FRAC_CHAR, true], ['ab', false]]);
+  });
+  it('drop orphan placeholders and are not inherited by the caret', () => {
+    expect(normalizeParagraph({ runs: [{ text: `a${FRAC_CHAR}b`, marks: {} }] }).runs[0].text).toBe('ab');
+    const doc = { paragraphs: [{ runs: [{ text: 'x', marks: {} }, { text: FRAC_CHAR, marks: { frac } }] }] };
+    expect(marksAt(doc, { p: 0, o: 2 }).frac).toBeUndefined();
   });
 });

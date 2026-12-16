@@ -34,7 +34,7 @@ describe('format science', () => {
   });
 
   it('converts LaTeX snippets', () => {
-    expect(show(latexToDoc('{\\displaystyle E=\\frac{hc}{\\lambda }}'))).toEqual(['E=hc/λ']);
+    expect(show(latexToDoc('{\\displaystyle E=\\frac{hc}{\\lambda }}'))).toEqual(['E={hc|λ}']);
     expect(show(latexToDoc('\\ce{SO4^2-}'))).toEqual(['SO[4:sub][2−:sup]']);
     expect(show(latexToDoc('a_{1}^{2}'))).toEqual(['a[1:sub][2:sup]']);
   });

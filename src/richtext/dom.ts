@@ -11,7 +11,7 @@
  * see while editing is exactly what gets saved and exported.
  */
 import { cssColor } from '../core/colors';
-import { cleanMarks, normalizeDoc, type Align, type Marks, type Paragraph, type Pos, type Range, type RichDoc, type Run } from './model';
+import { FRAC_CHAR, cleanMarks, fracText, normalizeDoc, withoutFrac, type Align, type Marks, type Paragraph, type Pos, type Range, type RichDoc, type Run } from './model';
 
 const PARA_CLASS = 'gp';
 const rendered = new WeakMap<HTMLElement, Paragraph>();
@@ -30,9 +30,61 @@ export function applyRunStyle(span: HTMLElement, m: Marks) {
   } else if (m.size) s.fontSize = `${m.size}px`;
 }
 
+const FRAC_CSS = `
+:host { display: inline-block; vertical-align: middle; text-indent: 0; margin: 0 0.15em; }
+.f { display: inline-flex; flex-direction: column; align-items: stretch; text-align: center; font-size: 0.88em; line-height: 1.2; padding: 0.1em 0.14em; }
+.n { padding: 0 0.12em 0.04em; white-space: pre; }
+.d { padding: 0.06em 0.12em 0; border-top: max(1px, 0.075em) solid currentColor; white-space: pre; }
+.m-sub, .m-sup { font-size: 0.7em; line-height: 0; }
+.m-sub { vertical-align: -0.28em; }
+.m-sup { vertical-align: 0.52em; }
+.m-code { font-family: ui-monospace, monospace; font-size: 0.92em; }
+`;
+
+function renderInline(runs: Run[], into: HTMLElement) {
+  for (const r of runs) {
+    const s = document.createElement('span');
+    applyRunStyle(s, r.marks);
+    s.textContent = r.text;
+    into.appendChild(s);
+  }
+}
+
+/**
+ * A fraction is one placeholder character in the editable text, drawn as a
+ * stacked fraction in a shadow root. The shadow content is invisible to
+ * selection maths (Range.toString), so caret positions stay one per fraction.
+ */
+function renderFrac(span: HTMLSpanElement, r: Run) {
+  const f = r.marks.frac!;
+  span.classList.add('m-frac');
+  span.contentEditable = 'false';
+  span.textContent = FRAC_CHAR;
+  span.setAttribute('aria-label', fracText(f));
+  const root = span.attachShadow({ mode: 'open' });
+  const style = document.createElement('style');
+  style.textContent = FRAC_CSS;
+  const box = document.createElement('span');
+  box.className = 'f';
+  const n = document.createElement('span');
+  n.className = 'n';
+  const d = document.createElement('span');
+  d.className = 'd';
+  renderInline(f.n, n);
+  renderInline(f.d, d);
+  box.append(n, d);
+  root.append(style, box);
+}
+
 function renderRun(r: Run): HTMLSpanElement {
   const span = document.createElement('span');
   const marks = cleanMarks(r.marks);
+  if (marks.frac && r.text === FRAC_CHAR) {
+    span.dataset.m = JSON.stringify(marks);
+    applyRunStyle(span, withoutFrac(marks));
+    renderFrac(span, { text: r.text, marks });
+    return span;
+  }
   if (Object.keys(marks).length) {
     span.dataset.m = JSON.stringify(marks);
     applyRunStyle(span, marks);
@@ -203,7 +255,19 @@ export function posToDomPoint(container: HTMLElement, pos: Pos): { node: Node; o
   const walker = document.createTreeWalker(para, NodeFilter.SHOW_TEXT);
   let acc = 0;
   let last: Text | null = null;
+  let after: { node: Node; offset: number } | null = null;
   for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
+    const host = t.parentElement;
+    if (host?.classList.contains('m-frac') && host.parentNode) {
+      // Never put the caret inside a fraction (it isn't editable): use the gap beside it.
+      const i = Array.prototype.indexOf.call(host.parentNode.childNodes, host);
+      if (pos.o <= acc) return { node: host.parentNode, offset: i };
+      if (pos.o <= acc + 1) return { node: host.parentNode, offset: i + 1 };
+      acc += 1;
+      last = null;
+      after = { node: host.parentNode, offset: i + 1 };
+      continue;
+    }
     const len = t.data.length;
     // Prefer the end of the previous run at boundaries, so typed text inherits the
     // formatting of the character before the caret.
@@ -212,6 +276,7 @@ export function posToDomPoint(container: HTMLElement, pos: Pos): { node: Node; o
     last = t;
   }
   if (last) return { node: last, offset: last.data.length };
+  if (after) return after;
   const span = para.firstChild ?? para;
   return { node: span, offset: 0 };
 }

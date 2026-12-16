@@ -24,6 +24,18 @@ export interface ExportOptions {
   paper?: Paper | null;
 }
 
+/** Text nodes in document order, including those drawn inside fraction shadow roots. */
+function textNodes(root: Node, out: Text[] = []): Text[] {
+  for (const child of Array.from(root.childNodes)) {
+    if (child.nodeType === 3) out.push(child as Text);
+    else if (child instanceof Element) {
+      if (child.shadowRoot) textNodes(child.shadowRoot, out);
+      else textNodes(child, out);
+    }
+  }
+  return out;
+}
+
 function paintText(ctx: CanvasRenderingContext2D, el: TextElement, theme: Theme) {
   const host = document.createElement('div');
   host.className = 'g-export-host';
@@ -39,9 +51,17 @@ function paintText(ctx: CanvasRenderingContext2D, el: TextElement, theme: Theme)
   try {
     renderDoc(box, el.doc);
     const origin = box.getBoundingClientRect();
-    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
-    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    // Fraction bars.
+    for (const f of box.querySelectorAll<HTMLElement>('.m-frac')) {
+      const d = f.shadowRoot?.querySelector<HTMLElement>('.d');
+      if (!d) continue;
+      const r = d.getBoundingClientRect();
+      const cs = getComputedStyle(d);
+      ctx.fillStyle = cs.borderTopColor;
+      ctx.fillRect(r.left - origin.left, r.top - origin.top, r.width, parseFloat(cs.borderTopWidth) || 1);
+    }
+    for (const node of textNodes(box)) {
       const parent = node.parentElement!;
       const cs = getComputedStyle(parent);
       ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;

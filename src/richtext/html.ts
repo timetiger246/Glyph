@@ -5,7 +5,7 @@
  */
 import { resolveColor, type Theme } from '../core/colors';
 import { GLYPH_RICH_ATTRIBUTE } from './clipboard';
-import { docText, type RichDoc, type Run } from './model';
+import { docPlainText, type RichDoc, type Run } from './model';
 
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -13,6 +13,15 @@ export function escapeHtml(s: string): string {
 
 function runToHtml(r: Run, theme: Theme): string {
   if (!r.text) return '';
+  if (r.marks.frac) {
+    // Most apps have no fractions in pasted HTML: write it out as (a)/(b), keeping sub/superscripts.
+    const { frac, ...marks } = r.marks;
+    const side = (runs: Run[]) => {
+      const inner = runs.map((x) => runToHtml(x, theme)).join('');
+      return /^[\w.]+$/.test(runs.map((x) => x.text).join('')) ? inner : `(${inner})`;
+    };
+    return runToHtml({ text: '\u0000', marks }, theme).replace('\u0000', `${side(frac.n)}/${side(frac.d)}`);
+  }
   let h = escapeHtml(r.text).replace(/\t/g, '&#9;').replace(/ {2}/g, ' &nbsp;');
   const m = r.marks;
   if (m.code) h = `<code>${h}</code>`;
@@ -43,5 +52,5 @@ export function docToHtml(doc: RichDoc, opts: { theme?: Theme; embed?: boolean }
 }
 
 export function docToPlain(doc: RichDoc): string {
-  return docText(doc);
+  return docPlainText(doc);
 }

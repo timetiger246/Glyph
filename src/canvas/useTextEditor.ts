@@ -14,7 +14,7 @@ import { parseClipboard, docHasFormatting } from '../richtext/clipboard';
 import { domToDoc, isCanonical, readSelection, renderDoc, staticRangeToRange, writeSelection } from '../richtext/dom';
 import { docToHtml } from '../richtext/html';
 import {
-  applyMarks, applyMarksAll, applyPatch, clampPos, comparePos, deleteRange, docEnd, docText, insertText, isCollapsed,
+  applyMarks, applyMarksAll, applyPatch, clampPos, comparePos, deleteRange, docEnd, docPlainText, insertText, isCollapsed,
   markState, marksAt, orderRange, paragraphLength, replaceRange, setAlign, sliceDoc, splitParagraph, toggleMarkPatch,
   type Marks, type MarksPatch, type Pos, type Range, type RichDoc,
 } from '../richtext/model';
@@ -431,7 +431,7 @@ export function useTextEditor(ref: React.RefObject<HTMLDivElement | null>, el: T
       e.preventDefault();
       e.stopPropagation();
       const frag = sliceDoc(docRef.current, range.start, range.end);
-      e.clipboardData?.setData('text/plain', docText(frag));
+      e.clipboardData?.setData('text/plain', docPlainText(frag));
       e.clipboardData?.setData('text/html', docToHtml(frag, { theme: 'light' }));
       if (cut) {
         pushUndo(true);
