@@ -21,6 +21,13 @@ export interface BoardInfo {
   /** Last edit, ms since epoch. */
   updated: number;
   count: number;
+  /** A live board: its invite code, and whether this browser started the session. */
+  room?: BoardRoom;
+}
+
+export interface BoardRoom {
+  code: string;
+  host: boolean;
 }
 
 interface BoardIndex {
@@ -45,6 +52,23 @@ export function getBoards(): BoardIndex {
   return index;
 }
 
+export function subscribeBoards(l: () => void): () => void {
+  boardListeners.add(l);
+  return () => boardListeners.delete(l);
+}
+
+/** Marks a board as live (shared with a code) or, with undefined, as a private board again. */
+export function setBoardRoom(id: string, room: BoardRoom | undefined) {
+  setIndex({
+    ...index,
+    boards: index.boards.map((b) => {
+      if (b.id !== id) return b;
+      const { room: _old, ...rest } = b;
+      return room ? { ...rest, room } : rest;
+    }),
+  });
+}
+
 /** Re-renders when the board list changes. */
 export function useBoards(): BoardIndex {
   return useSyncExternalStore((l) => (boardListeners.add(l), () => boardListeners.delete(l)), getBoards);
@@ -58,7 +82,13 @@ function readIndex(): BoardIndex {
     if (raw && Array.isArray(raw.boards)) {
       const boards: BoardInfo[] = raw.boards
         .filter((b: BoardInfo) => b && typeof b.id === 'string')
-        .map((b: BoardInfo) => ({ id: b.id, title: String(b.title ?? 'Untitled'), updated: Number(b.updated) || 0, count: Number(b.count) || 0 }));
+        .map((b: BoardInfo) => ({
+          id: b.id,
+          title: String(b.title ?? 'Untitled'),
+          updated: Number(b.updated) || 0,
+          count: Number(b.count) || 0,
+          ...(b.room && typeof b.room.code === 'string' ? { room: { code: b.room.code, host: !!b.room.host } } : {}),
+        }));
       if (boards.length) return { current: boards.some((b) => b.id === raw.current) ? raw.current : boards[0].id, boards };
     }
   } catch {
@@ -83,7 +113,7 @@ function readIndex(): BoardIndex {
   return { current: id, boards: [{ id, title, updated: Date.now(), count }] };
 }
 
-function emptyBoardState(title = 'Untitled') {
+export function emptyBoardState(title = 'Untitled') {
   const s = getState();
   return {
     type: 'glyph',
@@ -121,12 +151,13 @@ export function switchBoard(id: string) {
   openBoard(id, project);
 }
 
-/** Creates a board (empty, or from an opened project file) and switches to it. */
-export function createBoard(project?: Project) {
+/** Creates a board (empty, or from an opened project file), switches to it and returns its id. */
+export function createBoard(project?: Project, room?: BoardRoom): string {
   saveNow();
   const p = project ?? emptyBoardState();
   const id = newBoardId();
-  openBoard(id, p, [{ id, title: p.title, updated: Date.now(), count: p.elements.length }, ...index.boards]);
+  openBoard(id, p, [{ id, title: p.title, updated: Date.now(), count: p.elements.length, ...(room ? { room } : {}) }, ...index.boards]);
+  return id;
 }
 
 export function renameBoard(id: string, title: string) {

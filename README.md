@@ -12,9 +12,14 @@ npm run dev          # http://localhost:5173
 npm test             # unit tests (clipboard parsing, rich text, serialization, geometry)
 npm run test:e2e     # end-to-end tests in real Chrome with the real system clipboard
 npm run build        # type-check and production build into dist/
+npm start            # serve dist/ and live collaboration from one Node process (PORT, default 8080)
 ```
 
 `test:e2e` looks for Chrome or Chromium in the usual places; set `CHROME_PATH` to point at another one. Stop any other `npm run dev` for this project first. Screenshots land in `e2e/output/`. One test downloads the Smart Write model (about 60 MB) the first time; set `SKIP_MODEL=1` to skip it, or `ONLY=<text>` to run only tests whose name contains that text.
+
+### Live collaboration: sharing with people on other computers
+
+`npm run dev` already runs the live-collaboration relay, so on one computer (or your home network, with `npm run dev -- --host`) sharing just works. To share over the internet, deploy the app with `npm run build && npm start` on any host that runs Node and allows WebSockets (Render, Railway, Fly.io, a VPS…). Static-only hosts (GitHub Pages, Netlify, Vercel's static hosting) can serve the app, but then live sharing needs the relay running somewhere else: build with `VITE_COLLAB_URL=wss://your-relay.example.com/collab`.
 
 ## Using Glypha
 
@@ -29,6 +34,7 @@ npm run build        # type-check and production build into dist/
 - **Paper** (☰ menu or Settings): blank, dots, lined, graph or Cornell (a cue column left of the centre line and a title band above it). Each board remembers its paper.
 - **Groups:** <kbd>Ctrl</kbd>+<kbd>G</kbd> groups the selection so it moves and styles as one; clicking any part picks up the whole group. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> ungroups. Copies of a group become their own group.
 - **Boards** (the stacked-pages button next to the title, or <kbd>Alt</kbd>+<kbd>B</kbd>): keep a separate board per subject or project. Create (<kbd>Alt</kbd>+<kbd>N</kbd>), switch, rename and delete them. Opening a project file adds it as a new board.
+- **Live collaboration** (Share, top right): <b>Start live session</b> gives the board an invite code like `K7QM-4XPA` and a link. Anyone who opens the link, or types the code under <b>Join someone's board</b>, gets the board as a new board in their list and edits it with you in real time. You see each other's cursors with a name tag and the tool in hand (pen, highlighter, eraser, text…), what each person has selected, and who is typing where (one person types in a text box at a time). Click someone's face in the top bar to follow their view; scroll, drag or <kbd>Esc</kbd> stops following. Undo only takes back your own changes. Refreshing, or a dropped connection, reconnects on its own and catches up. The host's <b>End session for everyone</b> makes the board private again; everybody keeps their copy.
 - **Saving:** every board autosaves in the browser and is restored on reopen. <kbd>Ctrl</kbd>+<kbd>S</kbd> downloads the open board as a `.glypha` project file (JSON; older `.glyph` files still open) and <kbd>Ctrl</kbd>+<kbd>O</kbd> opens one.
 - **Export** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>): PNG (download or copy) or PDF. PDFs can be A4 or Letter, where long boards continue onto extra pages, or one page that fits the content. Lined, graph and Cornell paper can be included.
 - Press <kbd>?</kbd> (or the keyboard button, top right) for all shortcuts. Click any shortcut there to rebind it; changes are saved in your browser and "Reset all" restores the defaults.
@@ -50,6 +56,10 @@ src/
   canvas/          Canvas (pointer/wheel/keyboard), element views, text editor, selection overlay, clipboard
   persistence/     project format + validation, autosave, file import/export, PNG export
   ui/              top bar, tool dock, panels, text toolbar, dialogs, shortcuts
+  collab/          live collaboration: session, Yjs binding, connection, presence (cursors)
+server/
+  collab.mjs       WebSocket relay: one Yjs document + presence per room (used by Vite and npm start)
+  index.mjs        production server: dist/ + the relay
 ```
 
 ### Rich text
@@ -78,6 +88,12 @@ When copying out of Glypha, the clipboard gets clean `<sub>`/`<sup>` HTML (so Go
 ### Canvas
 
 Elements are absolutely positioned DOM nodes (SVG for shapes, DOM for text) inside one transformed "world" layer, so text stays crisp and selectable at any zoom. Off-screen elements are culled, and re-culling happens only when the view leaves the rendered area. Hit-testing is geometric (`core/geometry.ts`): unfilled shapes are hit only near their outline, so you can click inside a frame to type a label. Undo/redo snapshots the immutable elements array, which shares structure between snapshots and stays cheap.
+
+### Live collaboration
+
+A live board is a [Yjs](https://yjs.dev) document with one map entry per element (`id -> { e: element, z: stacking key }`). Whole elements are last-writer-wins, which fits Glypha's immutable elements, and stacking order is a fractional key per element, so bringing one thing to the front writes one entry. Local changes are batched (about 25 times a second, slower for very long ink strokes) and other people's arrive through `applyExternalElements`, which validates them like an opened file. Undo records which elements *you* changed in each step and only reverts those, so it never wipes out a collaborator's work. Text box sizes measured for someone else's text stay local, since fonts render slightly differently on each computer.
+
+Presence (name, colour, tool, cursor, selection, the text box being typed in, and view for Follow) uses the y-protocols awareness protocol, at most ~30 updates a second. The relay (`server/collab.mjs`) keeps one document per room in memory so late joiners get the whole board; only a client that asks to create a room can create one, so a mistyped code is an error rather than an empty board. Empty rooms are dropped after 10 minutes. Yjs loads only when a board goes live.
 
 ### PNG export
 

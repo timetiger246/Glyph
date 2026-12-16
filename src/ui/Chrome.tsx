@@ -13,6 +13,7 @@ import { I } from './icons';
 import { LogoMark } from './Logo';
 import { pickTheme } from './theme';
 import { bindingsFor, keysFor, useBindings } from './keybindings';
+import { ShareButton } from './Share';
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 export const MOD = isMac ? '⌘' : 'Ctrl';
@@ -191,6 +192,7 @@ function MainMenu({ onClose }: { onClose: () => void }) {
       {item(<I.upload />, 'Open project…', openProjectPicker, `${MOD}+O`)}
       {item(<I.download />, 'Save project file', exportProjectFile, `${MOD}+S`)}
       {item(<I.image />, 'Export PNG or PDF…', () => setState({ dialog: 'export' }), `${MOD}+⇧+E`)}
+      {item(<I.people />, 'Share or join a live board…', () => setState({ dialog: 'share' }))}
       <div className="g-menu-sep" />
       <div className="g-menu-label">Paper</div>
       <PaperPicker />
@@ -220,6 +222,8 @@ export function TopBar() {
         <BoardsMenu />
       </div>
       <div className="g-ui g-topbar right">
+        <ShareButton />
+        <span className="g-sep" />
         <div className="g-theme-switch" role="radiogroup" aria-label="Theme">
           {(['light', 'dark'] as const).map((t) => (
             <button
@@ -323,7 +327,7 @@ export function Toasts() {
 export function EmptyHint() {
   // Only on a fresh, empty board while the Select tool is on: once a student
   // picks the pen or any other tool, the tips get out of the way.
-  const show = useApp((s) => s.elements.length === 0 && !s.editingId && !s.hintDismissed && s.tool === 'select');
+  const show = useApp((s) => s.elements.length === 0 && !s.editingId && !s.hintDismissed && s.tool === 'select' && !s.dialog);
   useBindings();
   if (!show) return null;
   const draw = numberKey('tool.draw') ?? keysFor('tool.draw');
