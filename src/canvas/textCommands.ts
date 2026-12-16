@@ -4,11 +4,11 @@
  * otherwise they act on every selected text box as a whole.
  */
 import { patchSelected } from '../core/actions';
-import { getState } from '../core/store';
+import { getState, setState } from '../core/store';
 import type { FontFamily, GlyphElement, TextElement } from '../core/types';
 import {
   applyMarksAll, clearFormatting, docEnd, docStart, markState, setAlign, type Align,
-  type BoolMarkKey, type MarkState, type MarksPatch, type RichDoc, type Script,
+  type BoolMarkKey, type Frac, type MarkState, type MarksPatch, type RichDoc, type Script,
 } from '../richtext/model';
 import { formatScience } from '../richtext/science';
 
@@ -19,6 +19,10 @@ export interface EditorApi {
   insertText(text: string): void;
   transform(fn: (doc: RichDoc, range: { start: { p: number; o: number }; end: { p: number; o: number } } | null) => RichDoc): void;
   focus(): void;
+  /** Replaces the fraction at `at` (null removes it). Rapid calls merge into one undo step. */
+  setFraction(at: { p: number; o: number }, frac: Frac | null): void;
+  /** Inserts an empty fraction at the caret and returns where it went. */
+  insertFraction(): { p: number; o: number };
 }
 
 let active: EditorApi | null = null;
@@ -40,6 +44,14 @@ function mapSelectedText(fn: (el: TextElement) => TextElement) {
 }
 
 const whole = (doc: RichDoc) => ({ start: docStart(), end: docEnd(doc) });
+
+/** Inserts a new, empty fraction at the caret and opens its editor (only while typing). */
+export function insertFraction() {
+  if (!active) return;
+  const at = active.insertFraction();
+  const id = getState().editingId;
+  if (id) setState({ fracEdit: { id, p: at.p, o: at.o } });
+}
 
 export function toggleMark(key: BoolMarkKey | Script) {
   if (active) return active.toggle(key);

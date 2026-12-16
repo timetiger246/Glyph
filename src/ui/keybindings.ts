@@ -54,6 +54,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'text.strike', label: 'Strikethrough', group: 'Text', defaults: ['Mod+Shift+X'], scope: 'both' },
   { id: 'text.sub', label: 'Subscript', group: 'Text', defaults: ['Mod+,'], scope: 'both' },
   { id: 'text.sup', label: 'Superscript', group: 'Text', defaults: ['Mod+.'], scope: 'both' },
+  { id: 'text.fraction', label: 'Insert fraction', group: 'Text', defaults: ['Mod+Shift+/'], scope: 'text' },
   { id: 'text.science', label: 'Format science (H2O → H₂O)', group: 'Text', defaults: ['Mod+Shift+F'], scope: 'both' },
   { id: 'text.clear', label: 'Clear formatting', group: 'Text', defaults: ['Mod+\\'], scope: 'both' },
 

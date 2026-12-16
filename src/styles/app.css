@@ -1649,3 +1649,36 @@ kbd {
 }
 .g-boards-empty { padding: 8px; }
 .g-boards-foot { margin: 8px 4px 2px; font-size: 11px; color: var(--text-3); }
+
+/* Fraction editor */
+.g-frac-edit {
+  position: fixed;
+  z-index: 40;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 10px 12px 8px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  animation: g-in 0.12s ease-out;
+}
+.g-frac-edit input {
+  width: 200px;
+  height: 32px;
+  padding: 0 10px;
+  text-align: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+.g-frac-edit input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.g-frac-edit-bar { width: 200px; height: 2px; border-radius: 1px; background: var(--text); }
+.g-frac-edit-hint { margin: 4px 0 0; font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.g-frac-edit-hint kbd { font: inherit; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; }
+.g-text.editing .m-frac { cursor: pointer; }

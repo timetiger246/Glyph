@@ -6,6 +6,7 @@ import {
 } from '../core/actions';
 import { createFreedraw, createLinear, createShape, isLinear, withWorldPoints, worldPoints, freshGroups, withGroups } from '../core/elements';
 import { snapHighlight } from './smartHighlight';
+import { fractionAtPoint, openFraction } from '../ui/FractionEditor';
 import { boxContains, boxesIntersect, commonBounds, elementBounds, hitTest, screenToWorld, snapAngle, center, type Box } from '../core/geometry';
 import { simplify } from '../core/shapes';
 import {
@@ -33,6 +34,20 @@ type Drag =
 
 const DRAG_THRESHOLD = 3;
 let lastLockedHint = 0;
+
+/** Starts editing a text box at the pointer; landing on a fraction opens the fraction's editor. */
+function editTextAt(id: string, e: { clientX: number; clientY: number }) {
+  const { clientX: x, clientY: y } = e;
+  const onFraction = !!fractionAtPoint(id, x, y);
+  startEditing(id, { clientX: x, clientY: y });
+  if (onFraction)
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const host = fractionAtPoint(id, x, y);
+        if (host) openFraction(host);
+      }),
+    );
+}
 
 /** Moves a highlighter stroke just below the lowest text box it overlaps, so the words stay crisp on top. */
 function behindText(els: GlyphElement[], hl: GlyphElement): GlyphElement[] {
@@ -280,7 +295,7 @@ export function Canvas() {
         case 'text': {
           e.preventDefault();
           const hit = hitElement(p, s.viewport.zoom);
-          if (hit?.type === 'text') startEditing(hit.id, { clientX: e.clientX, clientY: e.clientY });
+          if (hit?.type === 'text') editTextAt(hit.id, e);
           else createTextAt(p);
           drag = null;
           return;
@@ -571,7 +586,7 @@ export function Canvas() {
       const p = toWorld(e);
       if (hitElement(p, s.viewport.zoom, s.elements, true)?.locked) return;
       const hit = hitElement(p, s.viewport.zoom);
-      if (hit?.type === 'text') startEditing(hit.id, { clientX: e.clientX, clientY: e.clientY });
+      if (hit?.type === 'text') editTextAt(hit.id, e);
       else if (!hit || hit.type === 'rectangle' || hit.type === 'ellipse') createTextAt(p);
     };
 

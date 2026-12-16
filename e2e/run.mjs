@@ -926,6 +926,59 @@ await test('LaTeX fractions paste as real stacked fractions that edit, copy and 
   await (await import('node:fs/promises')).copyFile(await download.path(), join(out, 'latex-fractions-export.png'));
 });
 
+await test('fractions are editable: click one to change its top and bottom, or insert a new one', async () => {
+  const latex = '\\[\n8g\\ H_2\n\\times\\frac{1mol\\ H_2}{2.016g\\ H_2}\n\\times\\frac{2mol\\ H_2O}{2mol\\ H_2}\n\\]';
+  await setClipboard('', latex);
+  await page.keyboard.press(`${MOD}+V`);
+  await page.waitForSelector('.g-text .m-frac');
+  await page.keyboard.press('Escape');
+  const runs = async () => (await elements())[0].doc.paragraphs[0].runs;
+  const fracs = async () => (await runs()).filter((r) => r.marks.frac).map((r) => [r.marks.frac.n.map((x) => x.text).join(''), r.marks.frac.d.map((x) => x.text).join('')]);
+  // Double-click the first fraction: its editor opens with the current top and bottom.
+  let f = await page.locator('.g-text .m-frac').first().boundingBox();
+  await page.mouse.dblclick(f.x + f.width / 2, f.y + 6);
+  await page.waitForSelector('.g-frac-edit');
+  eq(await page.inputValue('.g-frac-edit [aria-label="Top of the fraction"]'), '1mol H2', 'top shown');
+  eq(await page.inputValue('.g-frac-edit [aria-label="Bottom of the fraction"]'), '2.016g H2', 'bottom shown');
+  await page.keyboard.press(`${MOD}+A`);
+  await page.keyboard.type('3mol H2');
+  eq((await fracs())[0], ['3mol H2', '2.016g H2'], 'live update');
+  eq((await runs()).find((r) => r.marks.frac).marks.frac.n.find((r) => r.text === '2').marks.va, 'sub', 'H2 → H₂');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press(`${MOD}+A`);
+  await page.keyboard.type('4.032g H_2');
+  await page.screenshot({ path: join(out, 'fraction-editor.png') });
+  await page.keyboard.press('Enter');
+  eq(await page.locator('.g-frac-edit').count(), 0, 'closed');
+  eq((await fracs())[0], ['3mol H2', '4.032g H2'], 'saved');
+  // Still editing the text box: typing goes right after the fraction.
+  await page.keyboard.type('!');
+  assert((await runs()).some((r) => r.text.startsWith('!') && !r.marks.frac), 'caret after the fraction');
+  await page.keyboard.press('Backspace');
+  // Click the second fraction while editing; Escape puts it back.
+  f = await page.locator('.g-text .m-frac').nth(1).boundingBox();
+  await page.mouse.click(f.x + f.width / 2, f.y + f.height - 6);
+  await page.waitForSelector('.g-frac-edit');
+  await page.keyboard.type('zzz');
+  await page.keyboard.press('Escape');
+  eq((await fracs())[1], ['2mol H2O', '2mol H2'], 'escape reverts');
+  eq((await state()).editingId !== null, true, 'still editing text');
+  // Insert a brand new fraction from the toolbar.
+  await page.keyboard.press(`${MOD}+End`);
+  await page.keyboard.type(' = ');
+  await page.click('.g-texttb [aria-label="Fraction"]');
+  await page.waitForSelector('.g-frac-edit');
+  await page.keyboard.type('a+b');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('c');
+  await page.keyboard.press('Enter');
+  eq((await fracs())[2], ['a+b', 'c'], 'new fraction');
+  // Undo brings the old numerator back.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press(`${MOD}+Z`);
+  eq((await page.locator('.g-text .m-frac').count()) >= 2, true, 'undo works');
+});
+
 await test('paper backgrounds: pick from the menu, saved with the board', async () => {
   await page.click('.g-menu-btn');
   for (const [name, paper] of [['Lined', 'lined'], ['Graph', 'graph'], ['Cornell', 'cornell']]) {

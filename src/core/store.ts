@@ -39,6 +39,8 @@ export interface AppState {
   grid: boolean;
   /** The board list popover is open. */
   boardsOpen: boolean;
+  /** The fraction being edited: text box id and the fraction's position in it. */
+  fracEdit: { id: string; p: number; o: number } | null;
   paper: Paper;
   wheelZooms: boolean;
   /** The welcome hint is shown until the first click on the canvas, then never again. */
@@ -83,6 +85,7 @@ export const initialState: AppState = {
   theme: 'light',
   grid: true,
   boardsOpen: false,
+  fracEdit: null,
   paper: 'dots',
   wheelZooms: true,
   hintDismissed: false,

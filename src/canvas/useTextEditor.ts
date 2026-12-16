@@ -15,10 +15,11 @@ import { domToDoc, isCanonical, readSelection, renderDoc, staticRangeToRange, wr
 import { docToHtml } from '../richtext/html';
 import {
   applyMarks, applyMarksAll, applyPatch, clampPos, comparePos, deleteRange, docEnd, docPlainText, insertText, isCollapsed,
-  markState, marksAt, orderRange, paragraphLength, replaceRange, setAlign, sliceDoc, splitParagraph, toggleMarkPatch,
+  FRAC_CHAR, withoutFrac, markState, marksAt, orderRange, paragraphLength, replaceRange, setAlign, sliceDoc, splitParagraph, toggleMarkPatch,
   type Marks, type MarksPatch, type Pos, type Range, type RichDoc,
 } from '../richtext/model';
 import { setActiveEditor, type EditorApi } from './textCommands';
+import { openFraction } from '../ui/FractionEditor';
 import { actionForCombo, comboFromEvent } from '../ui/keybindings';
 import { COMMANDS } from '../ui/shortcuts';
 
@@ -188,6 +189,27 @@ export function useTextEditor(ref: React.RefObject<HTMLDivElement | null>, el: T
       focus() {
         node.focus();
         writeSelection(node, selRef.current);
+      },
+      setFraction(at, frac) {
+        pushUndo();
+        const doc = docRef.current;
+        const next = frac
+          ? replaceRange(doc, { start: at, end: { p: at.p, o: at.o + 1 } }, { paragraphs: [{ runs: [{ text: FRAC_CHAR, marks: { ...withoutFrac(marksAt(doc, { p: at.p, o: at.o + 1 })), frac } }] }] }).doc
+          : deleteRange(doc, at, { p: at.p, o: at.o + 1 }).doc;
+        const after = { p: at.p, o: frac ? at.o + 1 : at.o };
+        docRef.current = next;
+        selRef.current = { start: after, end: after };
+        renderDoc(node, next);
+        patchElement<TextElement>(elRef.current.id, { doc: next }, false);
+      },
+      insertFraction() {
+        const range = currentRange();
+        pushUndo(true);
+        const marks = withoutFrac(pending.current ?? marksAt(docRef.current, range.start));
+        const del = deleteRange(docRef.current, range.start, range.end);
+        const res = replaceRange(del.doc, { start: del.pos, end: del.pos }, { paragraphs: [{ runs: [{ text: FRAC_CHAR, marks: { ...marks, frac: { n: [], d: [] } } }] }] });
+        commit(res.doc, { start: res.pos, end: res.pos });
+        return del.pos;
       },
     };
     setActiveEditor(api);
@@ -453,7 +475,17 @@ export function useTextEditor(ref: React.RefObject<HTMLDivElement | null>, el: T
     node.addEventListener('copy', onCopy);
     node.addEventListener('cut', onCut);
     node.addEventListener('pointerdown', stop);
+    // Clicking a fraction opens its editor (the fraction itself isn't typeable).
+    const onFracDown = (e: PointerEvent) => {
+      const host = e.composedPath().find((n): n is HTMLElement => n instanceof HTMLElement && n.classList.contains('m-frac'));
+      if (!host) return;
+      e.preventDefault();
+      openFraction(host);
+    };
+    node.addEventListener('pointerdown', onFracDown);
     return () => {
+      node.removeEventListener('pointerdown', onFracDown);
+      if (getState().fracEdit) setState({ fracEdit: null });
       document.removeEventListener('selectionchange', onSelectionChange);
       node.removeEventListener('beforeinput', onBeforeInput);
       node.removeEventListener('input', onInput);

@@ -4,7 +4,7 @@ import { commonBounds, worldToScreen } from '../core/geometry';
 import { selectedElements, shallowArrayEq, useApp } from '../core/store';
 import type { TextElement } from '../core/types';
 import {
-  insertSymbol, runClearFormatting, runFormatScience, selectionMarkState, setFontFamily, setFontSize, setTextAlign,
+  insertFraction, insertSymbol, runClearFormatting, runFormatScience, selectionMarkState, setFontFamily, setFontSize, setTextAlign,
   setTextColor, toggleMark,
 } from '../canvas/textCommands';
 import { MOD } from './Chrome';
@@ -160,6 +160,18 @@ export function TextToolbar() {
           </Pop>
         </div>
       )}
+      {editingId &&
+        btn(
+          false,
+          'Fraction',
+          `${MOD}+⇧+/`,
+          insertFraction,
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+            <rect x="8" y="2.5" width="8" height="6.5" rx="1.2" />
+            <path d="M5 12h14" />
+            <rect x="8" y="15" width="8" height="6.5" rx="1.2" />
+          </svg>,
+        )}
       {btn(false, 'Format science: H2O → H₂O, x^2 → x², Ca2+ → Ca²⁺', `${MOD}+⇧+F`, runFormatScience, <I.flask />)}
       {btn(false, 'Clear formatting', `${MOD}+\\`, runClearFormatting, <I.eraseFormat />)}
     </div>

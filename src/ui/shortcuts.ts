@@ -8,7 +8,7 @@ import { getState, redo, setState, undo } from '../core/store';
 import { createBoard } from '../persistence/storage';
 import type { Tool } from '../core/types';
 import { copySelection, handleCanvasPaste } from '../canvas/appClipboard';
-import { runClearFormatting, runFormatScience, toggleMark } from '../canvas/textCommands';
+import { runClearFormatting, runFormatScience, toggleMark, insertFraction } from '../canvas/textCommands';
 import { exportProjectFile, openProjectPicker } from '../persistence/files';
 import { toggleTheme } from './theme';
 import { actionForCombo, comboFromEvent } from './keybindings';
@@ -56,6 +56,7 @@ export const COMMANDS: Record<string, () => void> = {
   'text.sub': () => toggleMark('sub'),
   'text.sup': () => toggleMark('sup'),
   'text.science': runFormatScience,
+  'text.fraction': insertFraction,
   'text.clear': runClearFormatting,
   'view.zoomIn': () => zoomBy(1.25),
   'view.zoomOut': () => zoomBy(0.8),

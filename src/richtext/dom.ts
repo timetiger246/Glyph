@@ -35,6 +35,9 @@ const FRAC_CSS = `
 .f { display: inline-flex; flex-direction: column; align-items: stretch; text-align: center; font-size: 0.88em; line-height: 1.2; padding: 0.1em 0.14em; }
 .n { padding: 0 0.12em 0.04em; white-space: pre; }
 .d { padding: 0.06em 0.12em 0; border-top: max(1px, 0.075em) solid currentColor; white-space: pre; }
+.n:empty, .d:empty { min-width: 0.8em; min-height: 1.1em; }
+.n:empty { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); border-radius: 2px; margin-bottom: 0.08em; }
+.d:empty::after { content: ''; display: block; height: 1.1em; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); border-radius: 2px; margin-top: 0.08em; }
 .m-sub, .m-sup { font-size: 0.7em; line-height: 0; }
 .m-sub { vertical-align: -0.28em; }
 .m-sup { vertical-align: 0.52em; }
