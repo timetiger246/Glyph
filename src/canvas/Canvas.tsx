@@ -5,6 +5,7 @@ import {
   endEditing,
 } from '../core/actions';
 import { createFreedraw, createLinear, createShape, isLinear, withWorldPoints, worldPoints, freshGroups, withGroups } from '../core/elements';
+import { snapHighlight } from './smartHighlight';
 import { boxContains, boxesIntersect, commonBounds, elementBounds, hitTest, screenToWorld, snapAngle, center, type Box } from '../core/geometry';
 import { simplify } from '../core/shapes';
 import {
@@ -522,9 +523,15 @@ export function Canvas() {
           // Light simplification keeps files small without changing the visible stroke.
           const pts = d.points.length > 8 ? simplify(d.points, 0.15 / zoom) : d.points;
           updateElementsSilently((els) => {
-            const next = els.map((el) => (el.id === d.id && el.type === 'draw' ? withWorldPoints(el, pts) : el));
+            let next = els.map((el) => (el.id === d.id && el.type === 'draw' ? withWorldPoints(el, pts) : el));
             const done = next.find((el) => el.id === d.id);
-            return done?.type === 'draw' && done.highlight ? behindText(next, done) : next;
+            if (done?.type !== 'draw' || !done.highlight) return next;
+            // Smart Highlight swaps the swipe for neat bars over the words it touched.
+            const bars = (getState().smartHighlight && snapHighlight(done, next, zoom)) || [done];
+            const at = next.indexOf(done);
+            next = [...next.slice(0, at), ...bars, ...next.slice(at + 1)];
+            for (const bar of bars) next = behindText(next, bar);
+            return next;
           });
           pushHistory(d.before);
           if (!getState().elements.find((el) => el.id === d.id && el.type === 'draw' && el.highlight)) queueStroke(d.id);

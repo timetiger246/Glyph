@@ -389,6 +389,11 @@ export function SettingsDialog() {
           <Toggle label="Keep tool active" checked={s.toolLocked} onChange={(v) => setState({ toolLocked: v })} />
         </Setting>
 
+        <h3>Highlighter</h3>
+        <Setting title="Smart Highlight" hint="Swipe roughly over typed words and Glypha turns it into a neat highlight that covers exactly those words.">
+          <Toggle label="Smart Highlight" checked={s.smartHighlight} onChange={(v) => setState({ smartHighlight: v })} />
+        </Setting>
+
         <h3>Handwriting</h3>
         <Setting title="Smart Write" hint="Turn handwriting into text when you pause. The first time, it downloads a 60 MB model; after that it works offline.">
           <Toggle label="Smart Write" checked={s.smartWrite} onChange={(v) => void setSmartWrite(v)} />

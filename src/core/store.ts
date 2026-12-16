@@ -31,6 +31,8 @@ export interface AppState {
   editingId: string | null;
   tool: Tool;
   toolLocked: boolean;
+  /** Highlighter strokes over text snap to neat bars on the words. */
+  smartHighlight: boolean;
   viewport: Viewport;
   style: StyleDefaults;
   theme: Theme;
@@ -75,6 +77,7 @@ export const initialState: AppState = {
   editingId: null,
   tool: 'select',
   toolLocked: false,
+  smartHighlight: false,
   viewport: { x: 0, y: 0, zoom: 1 },
   style: DEFAULT_STYLE,
   theme: 'light',

@@ -830,6 +830,58 @@ await test('highlighter: wide see-through marker that sits behind text and never
   eq((await elements()).map((e) => e.type), ['text'], 'erased');
 });
 
+await test('Smart Highlight snaps a rough swipe onto the words it touched', async () => {
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('The mitochondria is the powerhouse');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('of the cell');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('m');
+  await page.click('.g-panel .g-toggle:has-text("Snap neatly")');
+  eq((await state()).smartHighlight, true, 'toggle in the panel');
+  const text = (await elements())[0];
+  // A wobbly, slanted swipe across "mitochondria" on the first line.
+  await page.mouse.move(452, 306);
+  await page.mouse.down();
+  for (let i = 0; i <= 12; i++) await page.mouse.move(452 + i * 8, 306 + Math.sin(i) * 4 + i * 0.6);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const els = await elements();
+  const bars = els.filter((e) => e.type === 'draw');
+  eq(bars.length, 1, 'one neat bar');
+  const bar = bars[0];
+  eq(bar.height, 0, 'perfectly straight');
+  // It covers the whole word: from just past "The " to the end of "mitochondria".
+  const words = await page.evaluate((id) => {
+    const node = document.querySelector(`.g-text[data-id="${id}"]`);
+    const r = document.createRange();
+    const t = node.querySelector('p, div')?.firstChild ?? node.firstChild;
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const first = walker.nextNode();
+    r.setStart(first, 4); r.setEnd(first, 16);
+    const b = r.getBoundingClientRect(), o = node.getBoundingClientRect();
+    return { left: b.left - o.left, right: b.right - o.left };
+  }, text.id);
+  const capL = bar.x - bar.strokeWidth / 2 - text.x, capR = bar.x + bar.width + bar.strokeWidth / 2 - text.x;
+  assert(Math.abs(capL - words.left) < 6 && Math.abs(capR - words.right) < 6, `bar hugs the word (${capL.toFixed(1)}–${capR.toFixed(1)} vs ${words.left.toFixed(1)}–${words.right.toFixed(1)})`);
+  eq(els.map((e) => e.type), ['draw', 'text'], 'behind the text');
+  // Two lines at once give one bar per line.
+  await page.mouse.move(410, 300);
+  await page.mouse.down();
+  await page.mouse.move(430, 320, { steps: 4 });
+  await page.mouse.move(440, 335, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  eq((await elements()).filter((e) => e.type === 'draw').length, 3, 'a bar on each line');
+  await page.screenshot({ path: join(out, 'smart-highlight.png') });
+  // Off: strokes stay as drawn.
+  await page.click('.g-panel .g-toggle:has-text("Snap neatly")');
+  await page.mouse.move(452, 360); await page.mouse.down(); await page.mouse.move(520, 370, { steps: 5 }); await page.mouse.up();
+  const last = (await elements()).filter((e) => e.type === 'draw').pop();
+  assert(last.points.length > 2, 'raw stroke kept when off');
+});
+
 await test('paper backgrounds: pick from the menu, saved with the board', async () => {
   await page.click('.g-menu-btn');
   for (const [name, paper] of [['Lined', 'lined'], ['Graph', 'graph'], ['Cornell', 'cornell']]) {

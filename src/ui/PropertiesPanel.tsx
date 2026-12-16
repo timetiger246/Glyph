@@ -58,6 +58,7 @@ const dashIcon = (d?: string) => (
 function HighlighterPanel({ sel }: { sel: FreedrawElement[] }) {
   const color = useApp((s) => s.highlightColor);
   const width = useApp((s) => s.highlightWidth);
+  const smart = useApp((s) => s.smartHighlight);
   const curColor = sel[0]?.strokeColor ?? color;
   const curWidth = sel[0]?.strokeWidth ?? width;
   const set = (patch: { strokeColor?: string; strokeWidth?: number }) => {
@@ -92,6 +93,14 @@ function HighlighterPanel({ sel }: { sel: FreedrawElement[] }) {
           onPick={(v) => set({ strokeWidth: v })}
           options={HIGHLIGHT_WIDTHS.map((w, i) => ({ v: w, label: ['Thin', 'Medium', 'Wide'][i], icon: widthIcon(3 + i * 3) }))}
         />
+      </section>
+      <section>
+        <h4>Smart Highlight</h4>
+        <label className="g-toggle">
+          <input type="checkbox" checked={smart} onChange={(e) => setState({ smartHighlight: e.target.checked })} />
+          <span className="g-toggle-track" />
+          <span>Snap neatly onto words</span>
+        </label>
       </section>
       {sel.length > 0 && (
         <section>
