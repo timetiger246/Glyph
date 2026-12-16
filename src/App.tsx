@@ -9,6 +9,7 @@ import { installShortcuts } from './ui/shortcuts';
 import { applyThemeToDocument, setTheme } from './ui/theme';
 import { ContextMenu } from './ui/ContextMenu';
 import { TipLayer } from './ui/TipLayer';
+import { FollowBanner } from './ui/Share';
 
 export function App() {
   const theme = useApp((s) => s.theme);
@@ -45,6 +46,7 @@ export function App() {
       </div>
       <ContextMenu />
       <TipLayer />
+      <FollowBanner />
       <SmartWriteProgress />
       <Toasts />
       <Dialogs />

@@ -64,7 +64,10 @@ function Row({ b, current, onDone }: { b: BoardInfo; current: boolean; onDone: (
         }}
         aria-current={current || undefined}
       >
-        <span className="g-board-name">{b.title}</span>
+        <span className="g-board-name">
+          {b.title}
+          {b.room && <span className="g-board-live" title="Live board" aria-label="Live" />}
+        </span>
         <span className="g-board-meta">
           {b.count} {b.count === 1 ? 'object' : 'objects'} · {ago(b.updated)}
         </span>

@@ -12,8 +12,9 @@ import {
 } from './keybindings';
 import { followSystemTheme, pickTheme, setTheme } from './theme';
 import { setSmartWrite } from '../canvas/smartWrite';
+import { ShareDialog } from './Share';
 
-function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
+export function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -420,5 +421,6 @@ export function Dialogs() {
   if (dialog === 'export') return <ExportDialog />;
   if (dialog === 'shortcuts') return <ShortcutsDialog />;
   if (dialog === 'settings') return <SettingsDialog />;
+  if (dialog === 'share') return <ShareDialog />;
   return null;
 }
