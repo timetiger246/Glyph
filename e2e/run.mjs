@@ -30,7 +30,7 @@ for (let i = 0; ; i++) {
   } catch {
     /* not up yet */
   }
-  if (i > 150) throw new Error(`Vite did not start (is another Glyph dev server running?)\n${serverLog}`);
+  if (i > 150) throw new Error(`Vite did not start (is another Glypha dev server running?)\n${serverLog}`);
   await new Promise((r) => setTimeout(r, 200));
 }
 
@@ -764,6 +764,88 @@ await test('Settings opens from the ☰ menu and remembers choices', async () =>
   eq([st.wheelZooms, st.themeAnimation, st.themeSystem, st.toolLocked], [false, 'none', true, true], 'settings saved');
 });
 
+await test('after clicking the board, ? still opens the shortcuts but letters and numbers type', async () => {
+  await page.mouse.click(500, 400);
+  await page.keyboard.press('Shift+Slash');
+  eq((await state()).dialog, 'shortcuts', '? opens the shortcuts after a click');
+  eq((await elements()).length, 0, 'no stray "?" text box');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(500, 400);
+  await page.keyboard.type('6CO2');
+  await page.keyboard.press('Escape');
+  eq(show((await elements())[0].doc), ['6CO2'], 'a note can start with a number');
+  eq((await state()).tool, 'select', 'the digit did not switch tools');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(500, 250);
+  await page.keyboard.type('photosynthesis');
+  await page.keyboard.press('Escape');
+  eq(show((await elements())[1].doc), ['photosynthesis'], 'letters start a text box, even shortcut letters like p');
+});
+
+await test('export starts on the whole board, even with something selected', async () => {
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('One');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(400, 500);
+  await page.keyboard.type('Two');
+  await page.keyboard.press('Escape');
+  eq((await state()).selectedIds.length, 1, 'one box selected');
+  await page.keyboard.press(`${MOD}+Shift+E`);
+  await page.waitForSelector('.g-modal');
+  eq(await page.isChecked('text=Only selected'), false, 'Only selected starts unticked');
+});
+
+await test('touch: two fingers pinch-zoom and pan, and a finger never draws once a pen is used', async () => {
+  await context.close();
+  context = await browser.newContext({ viewport: { width: 1000, height: 760 }, hasTouch: true });
+  page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(URL);
+  await page.waitForSelector('.g-canvas');
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  // Pinch out: fingers 100px apart spread to 300px apart.
+  const z0 = (await state()).viewport.zoom;
+  await touch('touchStart', [[450, 400]]);
+  await touch('touchStart', [[450, 400], [550, 400]]);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', [[450 - i * 10, 400], [550 + i * 10, 400]]);
+  await touch('touchEnd', []);
+  const z1 = (await state()).viewport.zoom;
+  assert(z1 > z0 * 2.5, `pinch zoomed in (from ${z0} to ${z1})`);
+  // Two fingers moving together pan.
+  const x0 = (await state()).viewport.x;
+  await touch('touchStart', [[400, 400]]);
+  await touch('touchStart', [[400, 400], [500, 400]]);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', [[400 + i * 10, 400], [500 + i * 10, 400]]);
+  await touch('touchEnd', []);
+  assert(Math.abs((await state()).viewport.x - x0 - 100) < 2, 'two-finger drag pans');
+  // One finger with the pen tool draws...
+  await page.keyboard.press('2');
+  await touch('touchStart', [[300, 300]]);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', [[300 + i * 10, 300 + i * 4]]);
+  await touch('touchEnd', []);
+  eq((await elements()).length, 1, 'a finger draws before any pen is used');
+  // ...a second finger landing mid-stroke turns it into a pinch and drops the half-drawn line.
+  await touch('touchStart', [[300, 500]]);
+  for (let i = 1; i <= 5; i++) await touch('touchMove', [[300 + i * 10, 500]]);
+  await touch('touchStart', [[350, 500], [450, 500]]);
+  await touch('touchMove', [[340, 500], [470, 500]]);
+  await touch('touchEnd', []);
+  eq((await elements()).length, 1, 'the stroke the pinch interrupted is dropped');
+  // After a stylus stroke, fingers only move the board (palm rejection).
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 600, y: 300, button: 'left', clickCount: 1, pointerType: 'pen', force: 0.5 });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 600 + i * 10, y: 300, button: 'left', buttons: 1, pointerType: 'pen', force: 0.5 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 700, y: 300, button: 'left', clickCount: 1, pointerType: 'pen' });
+  eq((await elements()).length, 2, 'the pen draws');
+  await page.keyboard.press('2');
+  const x1 = (await state()).viewport.x;
+  await touch('touchStart', [[300, 600]]);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', [[300 + i * 10, 600]]);
+  await touch('touchEnd', []);
+  eq((await elements()).length, 2, 'a finger (or palm) does not draw once a pen has been used');
+  assert(Math.abs((await state()).viewport.x - x1 - 100) < 2, 'it pans instead');
+});
+
 await test('student-friendly toolbar: ranked order, number keys, tips, tooltips', async () => {
   const order = await page.$$eval('.g-dock [data-tool]', (els) => els.map((e) => e.dataset.tool));
   eq(order, ['select', 'draw', 'highlighter', 'text', 'eraser', 'arrow', 'rectangle', 'ellipse', 'line', 'hand'], 'most important tools first');
@@ -799,7 +881,8 @@ await test('highlighter: wide see-through marker that sits behind text and never
   await page.keyboard.type('Mitochondria');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.__glyph.setState({ smartWrite: true }));
+  // Smart Highlight is on by default; this test checks the raw marker stroke.
+  await page.evaluate(() => window.__glyph.setState({ smartWrite: true, smartHighlight: false }));
   await page.keyboard.press('m');
   eq((await state()).tool, 'highlighter', 'M picks the highlighter');
   eq(await page.locator('.g-panel[aria-label="Highlighter"]').count(), 1, 'highlighter panel');
@@ -838,8 +921,11 @@ await test('Smart Highlight snaps a rough swipe onto the words it touched', asyn
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.keyboard.press('m');
+  eq((await state()).smartHighlight, true, 'on by default');
   await page.click('.g-panel .g-toggle:has-text("Snap neatly")');
-  eq((await state()).smartHighlight, true, 'toggle in the panel');
+  eq((await state()).smartHighlight, false, 'toggle in the panel turns it off');
+  await page.click('.g-panel .g-toggle:has-text("Snap neatly")');
+  eq((await state()).smartHighlight, true, 'and back on');
   const text = (await elements())[0];
   // A wobbly, slanted swipe across "mitochondria" on the first line.
   await page.mouse.move(452, 306);
@@ -1047,14 +1133,15 @@ await test('multiple boards: create, switch, rename, delete, and upgrade from on
   await page.click('.g-boards-btn');
   await page.click('.g-boards >> text=New board');
   eq((await elements()).length, 0, 'new board is empty');
-  eq((await state()).title, 'Untitled', 'new board title');
+  const dated = (await state()).title;
+  assert(/^Notes \S+ \S+$/.test(dated), `new board is named by date, got ${dated}`);
   await page.mouse.click(400, 300);
   await page.keyboard.type('Chemistry');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.click('.g-boards-btn');
   const names = await page.$$eval('.g-board-name', (els) => els.map((e) => e.textContent));
-  eq(names, ['Untitled', 'Bio notes'], 'both boards listed, newest first');
+  eq(names, [dated, 'Bio notes'], 'both boards listed, newest first');
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(out, 'boards.png') });
   await page.click('.g-board-open:has-text("Bio notes")');
@@ -1063,8 +1150,8 @@ await test('multiple boards: create, switch, rename, delete, and upgrade from on
   eq(show((await elements())[0].doc), ['Biology'], 'its content came back');
   // Rename the other board from the list.
   await page.click('.g-boards-btn');
-  await page.hover('.g-board-row:has-text("Untitled")');
-  await page.click('[aria-label="Rename Untitled"]');
+  await page.hover(`.g-board-row:has-text("${dated}")`);
+  await page.click(`[aria-label="Rename ${dated}"]`);
   await page.fill('.g-board-name-input', 'Chem');
   await page.keyboard.press('Enter');
   eq(await page.$$eval('.g-board-name', (els) => els.map((e) => e.textContent).sort()), ['Bio notes', 'Chem'], 'renamed');

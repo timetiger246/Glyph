@@ -42,7 +42,8 @@ function Modal({ title, children, onClose, wide }: { title: string; children: Re
 export function ExportDialog() {
   const hasSelection = useApp((s) => s.selectedIds.length > 0);
   const appTheme = useApp((s) => s.theme);
-  const [onlySelected, setOnlySelected] = useState(hasSelection);
+  // Export the whole board unless the student asks for just the selection.
+  const [onlySelected, setOnlySelected] = useState(false);
   const [background, setBackground] = useState(true);
   const [theme, setTheme] = useState<Theme>(appTheme);
   const [scale, setScale] = useState(2);
@@ -362,21 +363,6 @@ export function SettingsDialog() {
             onChange={(v) => (v === 'system' ? followSystemTheme(true) : pickTheme(v))}
           />
         </Setting>
-        <Setting title="Theme switch animation" hint="Auto uses the circle, or a fade when your computer has animations turned off.">
-          <Seg
-            label="Theme switch animation"
-            value={s.themeAnimation}
-            options={[['auto', 'Auto'], ['circle', 'Circle'], ['fade', 'Fade'], ['none', 'Off']]}
-            onChange={(v) => {
-              setState({ themeAnimation: v });
-              // Play it once so you can see what you picked.
-              if (v === 'none') return;
-              const back = getState().theme;
-              setTimeout(() => setTheme(back === 'dark' ? 'light' : 'dark'), 0);
-              setTimeout(() => setTheme(back), 750);
-            }}
-          />
-        </Setting>
         <Setting title="Paper" hint="Saved with each board.">
           <PaperPicker />
         </Setting>
@@ -409,6 +395,23 @@ export function SettingsDialog() {
           <button className="g-secondary" disabled={!s.hintDismissed} onClick={() => setState({ hintDismissed: false })}>
             Show again
           </button>
+        </Setting>
+
+        <h3>Extras</h3>
+        <Setting title="Theme switch animation" hint="Auto uses the circle, or a fade when your computer has animations turned off.">
+          <Seg
+            label="Theme switch animation"
+            value={s.themeAnimation}
+            options={[['auto', 'Auto'], ['circle', 'Circle'], ['fade', 'Fade'], ['none', 'Off']]}
+            onChange={(v) => {
+              setState({ themeAnimation: v });
+              // Play it once so you can see what you picked.
+              if (v === 'none') return;
+              const back = getState().theme;
+              setTimeout(() => setTheme(back === 'dark' ? 'light' : 'dark'), 0);
+              setTimeout(() => setTheme(back), 750);
+            }}
+          />
         </Setting>
       </div>
     </Modal>

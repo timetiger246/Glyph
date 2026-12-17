@@ -107,6 +107,7 @@ function TitleInput() {
       className="g-title"
       value={draft}
       aria-label="Project title"
+      title="Click to rename this board"
       spellCheck={false}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => setState({ title: draft.trim() || 'Untitled' })}
@@ -327,26 +328,45 @@ export function EmptyHint() {
   useBindings();
   if (!show) return null;
   const draw = numberKey('tool.draw') ?? keysFor('tool.draw');
+  // Phones and tablets have no keyboard shortcuts or right-click, so they get touch tips.
+  const touch = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
   return (
     <div className="g-hint" aria-hidden>
       <div className="g-hint-mark">
         <LogoMark size={40} />
       </div>
       <p className="g-hint-title">Welcome to Glypha</p>
-      <ol className="g-hint-steps">
-        <li>
-          <span className="g-hint-icon"><I.text /></span>
-          <span><b>Type:</b> click anywhere and start typing, or paste with <kbd>{MOD}+V</kbd></span>
-        </li>
-        <li>
-          <span className="g-hint-icon"><I.draw /></span>
-          <span><b>Write by hand:</b> pick the pen{draw && <> or press <kbd>{draw}</kbd></>}</span>
-        </li>
-        <li>
-          <span className="g-hint-icon"><I.select /></span>
-          <span><b>More:</b> right-click anything, or press <kbd>?</kbd> for shortcuts</span>
-        </li>
-      </ol>
+      {touch ? (
+        <ol className="g-hint-steps">
+          <li>
+            <span className="g-hint-icon"><I.text /></span>
+            <span><b>Type:</b> pick the <b>T</b> tool, then tap where the text should go</span>
+          </li>
+          <li>
+            <span className="g-hint-icon"><I.draw /></span>
+            <span><b>Write by hand:</b> pick the pen and write with your finger or stylus</span>
+          </li>
+          <li>
+            <span className="g-hint-icon"><I.hand /></span>
+            <span><b>Move around:</b> drag with two fingers, pinch to zoom</span>
+          </li>
+        </ol>
+      ) : (
+        <ol className="g-hint-steps">
+          <li>
+            <span className="g-hint-icon"><I.text /></span>
+            <span><b>Type:</b> click anywhere and start typing, or paste with <kbd>{MOD}+V</kbd></span>
+          </li>
+          <li>
+            <span className="g-hint-icon"><I.draw /></span>
+            <span><b>Write by hand:</b> pick the pen{draw && <> or press <kbd>{draw}</kbd></>}</span>
+          </li>
+          <li>
+            <span className="g-hint-icon"><I.select /></span>
+            <span><b>More:</b> right-click anything, or press <kbd>?</kbd> for shortcuts</span>
+          </li>
+        </ol>
+      )}
     </div>
   );
 }

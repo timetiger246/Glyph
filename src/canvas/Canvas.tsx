@@ -14,6 +14,7 @@ import {
 } from '../core/store';
 import type { GlyphElement, Point, Viewport, Paper } from '../core/types';
 import { docFromText } from '../richtext/model';
+import { caretKeepsShortcut, isDigitShortcut } from '../ui/keybindings';
 import { setPointerWorld } from './appClipboard';
 import { holdConversion, queueStroke } from './smartWrite';
 import { ElementView } from './ElementView';
@@ -33,6 +34,7 @@ type Drag =
   | { kind: 'click-empty'; origin: Point; additive: boolean; base: string[] };
 
 const DRAG_THRESHOLD = 3;
+let digitTipShown = false;
 let lastLockedHint = 0;
 
 /** Starts editing a text box at the pointer; landing on a fraction opens the fraction's editor. */
@@ -193,6 +195,12 @@ export function Canvas() {
     let downAt: { x: number; y: number } | null = null;
     let moved = false;
     let pointerId: number | null = null;
+    let activeType: string | null = null;
+    // Touch: fingers currently on the screen, and the pinch they're doing.
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch: { d0: number; world: Point; vp: Viewport } | null = null;
+    // Palm rejection: once a stylus has been used, fingers only move the board.
+    let penSeen = false;
 
     const local = (e: { clientX: number; clientY: number }) => {
       const r = node.getBoundingClientRect();
@@ -205,10 +213,69 @@ export function Canvas() {
       if (!s.toolLocked) setState({ tool: 'select' });
     };
 
+    const releaseActive = () => {
+      if (pointerId !== null && node.hasPointerCapture(pointerId)) node.releasePointerCapture(pointerId);
+      pointerId = null;
+      activeType = null;
+    };
+
+    /** Drops whatever the first finger started (a stroke, a box, a move) when a second finger lands. */
+    const cancelDrag = () => {
+      const d = drag;
+      drag = null;
+      downAt = null;
+      if (drawFrame) cancelAnimationFrame(drawFrame);
+      drawFrame = 0;
+      if (d && 'before' in d) setState({ elements: d.before.elements, selectedIds: d.before.selectedIds });
+      if (d?.kind === 'marquee') setState({ marquee: null });
+      if (d?.kind === 'erase') setState({ erasing: [] });
+      releaseActive();
+    };
+
+    const twoFingers = () => {
+      const [a, b] = [...touches.values()];
+      const r = node.getBoundingClientRect();
+      return { mid: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }, dist: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+    };
+
+    const startPinch = () => {
+      const { mid, dist } = twoFingers();
+      const vp = getState().viewport;
+      pinch = { d0: dist, world: screenToWorld(mid, vp), vp };
+      setPanning(true);
+    };
+
+    const movePinch = () => {
+      if (!pinch) return;
+      const { mid, dist } = twoFingers();
+      const zoom = clampZoom((pinch.vp.zoom * dist) / pinch.d0);
+      // Keep the point that started under the fingers under them: pinch zooms, dragging both fingers pans.
+      setViewport({ zoom, x: mid.x - pinch.world.x * zoom, y: mid.y - pinch.world.y * zoom });
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0 && e.button !== 1) return;
       const target = e.target as Element;
       if (target.closest('.g-ui')) return; // floating UI
+      if (e.pointerType === 'pen') penSeen = true;
+      if (e.pointerType === 'touch') {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        // A hand resting on the screen while the pen or mouse is working is ignored.
+        if (activeType && activeType !== 'touch') return;
+        if (touches.size === 2) {
+          stopViewportAnimation();
+          cancelDrag();
+          startPinch();
+          return;
+        }
+        if (touches.size > 2 || pinch) return;
+      } else if (activeType === 'touch') {
+        // The pen takes over from a finger that was moving the board.
+        drag = null;
+        pinch = null;
+        setPanning(false);
+        releaseActive();
+      } else if (pointerId !== null) return;
       stopViewportAnimation();
       if (!getState().hintDismissed) setState({ hintDismissed: true });
       const s = getState();
@@ -216,10 +283,11 @@ export function Canvas() {
       downAt = local(e);
       moved = false;
       pointerId = e.pointerId;
+      activeType = e.pointerType;
       node.setPointerCapture(e.pointerId);
 
-      // Panning: middle button, space+drag, hand tool.
-      if (e.button === 1 || spaceRef.current || s.tool === 'hand') {
+      // Panning: middle button, space+drag, hand tool, or a finger once a pen has been used.
+      if (e.button === 1 || spaceRef.current || s.tool === 'hand' || (e.pointerType === 'touch' && penSeen)) {
         e.preventDefault();
         drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, vp: s.viewport };
         setPanning(true);
@@ -362,6 +430,12 @@ export function Canvas() {
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' && touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch) {
+        if (touches.size >= 2) movePinch();
+        return;
+      }
+      if (pointerId !== null && e.pointerId !== pointerId) return; // a palm or a second pointer
       const s = getState();
       const p = toWorld(e);
       setPointerWorld(p);
@@ -494,8 +568,16 @@ export function Canvas() {
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (pointerId !== null && node.hasPointerCapture(pointerId)) node.releasePointerCapture(pointerId);
-      pointerId = null;
+      if (e.pointerType === 'touch') touches.delete(e.pointerId);
+      if (pinch) {
+        if (touches.size < 2) {
+          pinch = null;
+          setPanning(false);
+        }
+        return;
+      }
+      if (pointerId !== null && e.pointerId !== pointerId) return;
+      releaseActive();
       const d = drag;
       drag = null;
       setPanning(false);
@@ -705,12 +787,17 @@ export function Canvas() {
       if (e.code === 'Space' && spaceRef.current) e.preventDefault();
       // Click-to-type: after clicking empty canvas, any printable key starts a text box.
       const s = getState();
-      if (s.caret && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && e.key !== ' ' && !e.isComposing) {
+      if (s.caret && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && e.key !== ' ' && !e.isComposing && !caretKeepsShortcut(e)) {
         e.preventDefault();
         const at = s.caret;
         flushSync(() => {
           createTextAt(at, docFromText(e.key));
         });
+        // A number key right after a click types the number. Say once how to use it as a tool key instead.
+        if (isDigitShortcut(e) && !digitTipShown) {
+          digitTipShown = true;
+          toast('Typing a number. To switch tools with number keys, press Esc first.');
+        }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {

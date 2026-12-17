@@ -122,9 +122,14 @@ export function switchBoard(id: string) {
 }
 
 /** Creates a board (empty, or from an opened project file) and switches to it. */
+/** A starting name for a new board, like "Notes 17 Dec", so the list isn't a column of "Untitled". */
+export function datedBoardTitle(now = new Date()) {
+  return `Notes ${now.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+}
+
 export function createBoard(project?: Project) {
   saveNow();
-  const p = project ?? emptyBoardState();
+  const p = project ?? emptyBoardState(datedBoardTitle());
   const id = newBoardId();
   openBoard(id, p, [{ id, title: p.title, updated: Date.now(), count: p.elements.length }, ...index.boards]);
 }
@@ -206,7 +211,8 @@ export function restoreSession(): boolean {
       loadProjectIntoState(p);
     }
     const systemDark = matchMedia?.('(prefers-color-scheme: dark)').matches;
-    const themeSystem = !!prefs.themeSystem;
+    // New students follow their computer's light/dark setting; people who already chose keep their choice.
+    const themeSystem = 'themeSystem' in prefs ? !!prefs.themeSystem : true;
     setState({
       theme: themeSystem ? (systemDark ? 'dark' : 'light') : themePref,
       wheelZooms: prefs.wheelZooms ?? true,
@@ -215,7 +221,8 @@ export function restoreSession(): boolean {
       themeSystem,
       themeAnimation: ['auto', 'circle', 'fade', 'none'].includes(prefs.themeAnimation) ? prefs.themeAnimation : 'auto',
       toolLocked: !!prefs.toolLocked,
-      smartHighlight: !!prefs.smartHighlight,
+      // On by default: swiping roughly over words should just work.
+      smartHighlight: 'smartHighlight' in prefs ? !!prefs.smartHighlight : true,
       ...(typeof prefs.highlightColor === 'string' ? { highlightColor: prefs.highlightColor } : {}),
       ...(typeof prefs.highlightWidth === 'number' && prefs.highlightWidth > 0 ? { highlightWidth: prefs.highlightWidth } : {}),
     });

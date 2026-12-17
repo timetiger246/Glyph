@@ -44,16 +44,20 @@ export const I = {
       <path d="M5 19L19 5" />
     </Icon>
   ),
+  // A pen: the welcome hint says "pick the pen", so Draw must be the one that looks like a pen.
   draw: () => (
     <Icon>
-      <path d="M4 17c2.5-4 4.5-9 7-9s.5 8 3 8 3-5 6-6" />
+      <path d="M4.5 19.5l1-4.2L16.2 4.6a2 2 0 0 1 2.9 0l.3.3a2 2 0 0 1 0 2.9L8.7 18.5z" />
+      <path d="M14.5 6.3l3.2 3.2" />
     </Icon>
   ),
+  // A chunky marker over a bright stripe, so it can't be mistaken for the pen.
   highlighter: () => (
     <Icon>
-      <path d="M9.5 15.5 6 19h4l2-2" />
-      <path d="m9 14 8.5-8.5a2.1 2.1 0 0 1 3 3L12 17z" />
-      <path d="M4 21h7" strokeWidth={3} opacity={0.45} />
+      <path d="M3 20.5h9" stroke="#f2c230" strokeWidth={4} opacity={0.85} />
+      <path d="M8.5 16.5 6.5 18.5h3.2l1.3-1.3" />
+      <path d="M8 13.5l7.8-7.8a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L11.5 17z" />
+      <path d="M12.5 9l3.5 3.5" />
     </Icon>
   ),
   group: () => (

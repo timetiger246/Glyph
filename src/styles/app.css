@@ -1682,3 +1682,8 @@ kbd {
 .g-frac-edit-hint { margin: 4px 0 0; font-size: 11px; color: var(--text-3); white-space: nowrap; }
 .g-frac-edit-hint kbd { font: inherit; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; }
 .g-text.editing .m-frac { cursor: pointer; }
+
+/* Touchscreens have no number keys to press: hide the key badges on the tools. */
+@media (hover: none) and (pointer: coarse) {
+  .g-num { display: none; }
+}

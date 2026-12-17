@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cssColor } from '../core/colors';
-import { commonBounds, worldToScreen } from '../core/geometry';
-import { selectedElements, shallowArrayEq, useApp } from '../core/store';
+import { commonBounds, elementBounds, worldToScreen } from '../core/geometry';
+import { getState, selectedElements, shallowArrayEq, useApp } from '../core/store';
 import type { TextElement } from '../core/types';
 import {
   insertFraction, insertSymbol, runClearFormatting, runFormatScience, selectionMarkState, setFontFamily, setFontSize, setTextAlign,
@@ -55,10 +55,25 @@ export function TextToolbar() {
   const b = commonBounds(texts)!;
   const tl = worldToScreen({ x: b.x, y: b.y }, v);
   const br = worldToScreen({ x: b.x + b.width, y: b.y + b.height }, v);
-  const above = tl.y > 130;
   const left = (tl.x + br.x) / 2;
   // Leave room for the rotation handle when the box is selected but not being edited.
   const gap = editingId ? 12 : 40;
+  // Prefer above the text, but not on top of other notes: if something sits where
+  // the bar would go and there's a clear spot below, put it below instead.
+  const BAR_H = 44;
+  const BAR_HALF_W = 260;
+  const ids = new Set(texts.map((t) => t.id));
+  const covers = (y0: number, y1: number) =>
+    getState().elements.some((el) => {
+      if (ids.has(el.id)) return false;
+      const eb = elementBounds(el);
+      const a = worldToScreen({ x: eb.x, y: eb.y }, v);
+      const z = worldToScreen({ x: eb.x + eb.width, y: eb.y + eb.height }, v);
+      return a.x < left + BAR_HALF_W && z.x > left - BAR_HALF_W && a.y < y1 && z.y > y0;
+    });
+  const roomAbove = tl.y > 130;
+  const roomBelow = br.y + gap + BAR_H < window.innerHeight - 70;
+  const above = roomAbove && !(covers(tl.y - gap - BAR_H, tl.y - gap) && roomBelow && !covers(br.y + gap, br.y + gap + BAR_H));
   const top = above ? tl.y - gap : br.y + gap;
 
   const ms = editingId ? editor?.marks : selectionMarkState();
