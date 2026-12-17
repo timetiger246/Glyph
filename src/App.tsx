@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Canvas } from './canvas/Canvas';
 import { getState, useApp } from './core/store';
-import { EmptyHint, HistoryControls, SmartWriteProgress, Toasts, ToolDock, TopBar, ZoomControls } from './ui/Chrome';
+import { BackupNudge, EmptyHint, HistoryControls, SmartWriteProgress, Toasts, ToolDock, TopBar, ZoomControls } from './ui/Chrome';
 import { Dialogs } from './ui/Dialogs';
 import { PropertiesPanel } from './ui/PropertiesPanel';
 import { TextToolbar } from './ui/TextToolbar';
@@ -10,6 +10,7 @@ import { applyThemeToDocument, setTheme } from './ui/theme';
 import { ContextMenu } from './ui/ContextMenu';
 import { TipLayer } from './ui/TipLayer';
 import { FractionEditor } from './ui/FractionEditor';
+import { FollowBanner } from './ui/Share';
 
 export function App() {
   const theme = useApp((s) => s.theme);
@@ -47,7 +48,9 @@ export function App() {
       <ContextMenu />
       <TipLayer />
       <FractionEditor />
+      <FollowBanner />
       <SmartWriteProgress />
+      <BackupNudge />
       <Toasts />
       <Dialogs />
     </div>

@@ -1682,3 +1682,584 @@ kbd {
 .g-frac-edit-hint { margin: 4px 0 0; font-size: 11px; color: var(--text-3); white-space: nowrap; }
 .g-frac-edit-hint kbd { font: inherit; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; }
 .g-text.editing .m-frac { cursor: pointer; }
+
+/* Touchscreens have no number keys to press: hide the key badges on the tools. */
+@media (hover: none) and (pointer: coarse) {
+  .g-num { display: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   Live collaboration
+   --------------------------------------------------------------------------- */
+.g-presence {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 4;
+}
+.g-peer-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  will-change: transform;
+  transition: transform 0.09s linear;
+}
+.g-presence.moving .g-peer-cursor {
+  transition: none;
+}
+.g-peer-shape {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.28));
+}
+.g-peer-shape.pen {
+  top: -20px;
+  left: -2px;
+}
+.g-peer-shape.centered {
+  transform: translate(-50%, -50%);
+  left: 0;
+  top: 0;
+}
+.g-peer-tag {
+  position: absolute;
+  left: 14px;
+  top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  padding: 2px 8px 2px 3px;
+  border-radius: 999px;
+  background: var(--peer);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  animation: g-peer-in 0.18s ease-out;
+}
+@keyframes g-peer-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+.g-peer-tool {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+}
+.g-peer-tool svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.2;
+}
+.g-peer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.g-peer-toolname {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  font-weight: 500;
+  transition: max-width 0.25s ease, opacity 0.2s ease;
+}
+.g-peer-toolname::before {
+  content: '· ';
+}
+.g-peer-tag.show-tool .g-peer-toolname {
+  max-width: 90px;
+  opacity: 0.92;
+}
+.g-peer-typing {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 2px;
+}
+.g-peer-typing i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+  animation: g-typing 1s infinite ease-in-out;
+}
+.g-peer-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.g-peer-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes g-typing {
+  0%, 60%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+.g-peer-sel {
+  position: absolute;
+  border: 1.5px solid var(--peer);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--peer) 6%, transparent);
+  transition: left 0.09s linear, top 0.09s linear, width 0.09s linear, height 0.09s linear;
+}
+.g-presence.moving .g-peer-sel {
+  transition: none;
+}
+.g-peer-sel.typing {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--peer) 9%, transparent);
+}
+.g-follow-frame {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--peer);
+  border-radius: 2px;
+  animation: g-fade 0.2s ease-out;
+}
+.g-follow-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 5px 5px 12px;
+  border-radius: 999px;
+  background: var(--peer);
+  color: #fff;
+  font-size: 12.5px;
+  box-shadow: var(--shadow);
+  animation: g-in 0.16s ease-out;
+}
+.g-follow-banner button {
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.g-follow-banner button:hover {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+/* top bar: faces + share button */
+.g-facepile {
+  display: flex;
+  align-items: center;
+  padding: 0 4px 0 2px;
+}
+.g-face {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+.g-face:first-child {
+  margin-left: 0;
+}
+.g-face:hover {
+  transform: translateY(-1px);
+  z-index: 2;
+}
+.g-face .g-avatar {
+  box-shadow: 0 0 0 2px var(--surface-solid);
+}
+.g-face.on .g-avatar {
+  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--peer);
+}
+.g-face.more {
+  width: 26px;
+  height: 26px;
+  margin-left: -4px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--hover);
+  color: var(--text-2);
+  box-shadow: 0 0 0 2px var(--surface-solid);
+}
+.g-face-tool {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface-solid);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.g-face-tool svg {
+  width: 9px;
+  height: 9px;
+  stroke-width: 2.4;
+}
+.g-face:hover .g-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 0.1s;
+}
+.g-face .g-tip {
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.35;
+}
+.g-face .g-tip .g-muted {
+  color: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.g-avatar {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  flex: none;
+  user-select: none;
+}
+.g-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color 0.12s, transform 0.08s;
+}
+.g-share-btn:hover {
+  background: var(--accent-strong);
+}
+.g-share-btn:active {
+  transform: scale(0.96);
+}
+.g-share-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.g-share-btn.live {
+  background: var(--active-bg);
+  color: var(--accent);
+}
+.g-share-btn.live:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.g-share-btn.waiting {
+  background: var(--hover);
+  color: var(--text-2);
+}
+.g-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #30a46c;
+  box-shadow: 0 0 0 0 rgba(48, 164, 108, 0.55);
+  animation: g-live 2s infinite;
+}
+.g-share-btn.waiting .g-live-dot,
+.g-share-status.offline .g-live-dot,
+.g-share-status.connecting .g-live-dot {
+  background: #d6a100;
+  animation: none;
+}
+@keyframes g-live {
+  0% {
+    box-shadow: 0 0 0 0 rgba(48, 164, 108, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(48, 164, 108, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(48, 164, 108, 0);
+  }
+}
+
+/* share dialog */
+.g-share {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 20px 20px;
+}
+.g-share-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 560;
+}
+.g-share-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--hover);
+}
+.g-field-label {
+  font-size: 11px;
+  color: var(--text-3);
+  font-weight: 560;
+}
+.g-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 2px 8px;
+}
+.g-code:hover {
+  background: var(--hover);
+}
+.g-code svg {
+  color: var(--text-3);
+}
+.g-link-row {
+  display: flex;
+  gap: 8px;
+}
+.g-link-row .g-input {
+  flex: 1;
+  min-width: 0;
+}
+.g-link-row .g-primary,
+.g-link-row .g-secondary {
+  flex: none;
+}
+.g-code-input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 15px;
+}
+.g-code-input.bad {
+  border-color: var(--danger);
+}
+.g-share-error {
+  color: var(--danger);
+  font-size: 12px;
+}
+.g-share-note {
+  margin: 0;
+  font-size: 12px;
+}
+.g-share-me {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.g-share-me .g-field.grow {
+  flex: 1;
+  min-width: 160px;
+}
+.g-share-colors {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  padding-left: 44px;
+}
+.g-share-colors button {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08) inset;
+  transition: transform 0.1s;
+}
+.g-share-colors button:hover {
+  transform: scale(1.15);
+}
+.g-share-colors button.on {
+  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 3.5px var(--text);
+}
+.g-share-start {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--active-bg);
+}
+.g-share-start p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.g-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+.g-or::before,
+.g-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.g-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.g-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.g-person-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 560;
+}
+.g-person-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.g-person-tool svg {
+  width: 14px;
+  height: 14px;
+}
+.g-person .g-secondary.sm {
+  margin-top: 0;
+}
+.g-secondary.g-danger {
+  color: var(--danger);
+  flex: 1;
+}
+.g-board-live {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #30a46c;
+  vertical-align: middle;
+}
+.g-share-start .g-primary {
+  flex: none;
+}
+
+/* Share dialog: QR code for opening the board on a phone */
+.g-share-qr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.g-share-qr p { margin: 0; line-height: 1.45; }
+.g-qr {
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+.g-share-phone-tip code {
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--hover);
+}
+
+/* Phones: the two top bars overlapped, hiding the faces you tap to Follow.
+   Theme and shortcuts live in the ☰ menu anyway, so they step aside here. */
+@media (max-width: 560px) {
+  .g-topbar.right .g-theme-switch,
+  .g-topbar.right .g-sep,
+  .g-topbar.right > .g-btn[aria-label="Keyboard shortcuts"],
+  .g-topbar.left .g-brand {
+    display: none;
+  }
+  .g-topbar.left {
+    left: 8px;
+  }
+  .g-topbar.right {
+    right: 8px;
+  }
+  .g-title {
+    max-width: 24vw;
+  }
+}
+
+/* Backup reminder (bottom centre, above the tool dock on small screens) */
+.g-backup {
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(380px, calc(100vw - 32px));
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  z-index: 30;
+  animation: g-in 0.16s ease-out;
+}
+.g-backup-text { display: flex; gap: 10px; font-size: 13px; line-height: 1.45; }
+.g-backup-text svg { flex: none; margin-top: 2px; color: var(--accent); }
+.g-backup-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 860px) { .g-backup { bottom: 132px; } }
+.g-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createBoard, deleteBoard, renameBoard, switchBoard, useBoards, type BoardInfo } from '../persistence/storage';
 import { setState, useApp } from '../core/store';
 import { I } from './icons';
+import { exportAllBoards } from '../persistence/files';
 
 function ago(ms: number) {
   const s = Math.max(0, (Date.now() - ms) / 1000);
@@ -64,7 +65,10 @@ function Row({ b, current, onDone }: { b: BoardInfo; current: boolean; onDone: (
         }}
         aria-current={current || undefined}
       >
-        <span className="g-board-name">{b.title}</span>
+        <span className="g-board-name">
+          {b.title}
+          {b.room && <span className="g-board-live" title="Live board" aria-label="Live" />}
+        </span>
         <span className="g-board-meta">
           {b.count} {b.count === 1 ? 'object' : 'objects'} · {ago(b.updated)}
         </span>
@@ -129,7 +133,12 @@ export function BoardsMenu() {
         ))}
         {!list.length && <p className="g-muted g-boards-empty">No board matches “{query}”.</p>}
       </div>
-      <p className="g-boards-foot">Saved in this browser. Use Save project file to back one up.</p>
+      <p className="g-boards-foot">
+        Saved in this browser only.{' '}
+        <button className="g-link" onClick={exportAllBoards}>
+          Back up all boards
+        </button>
+      </p>
     </div>
   );
 }

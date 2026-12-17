@@ -11,7 +11,7 @@ import { copySelection, handleCanvasPaste } from '../canvas/appClipboard';
 import { runClearFormatting, runFormatScience, toggleMark, insertFraction } from '../canvas/textCommands';
 import { exportProjectFile, openProjectPicker } from '../persistence/files';
 import { toggleTheme } from './theme';
-import { actionForCombo, comboFromEvent } from './keybindings';
+import { actionForCombo, caretKeepsShortcut, comboFromEvent } from './keybindings';
 
 function isFormField(t: EventTarget | null) {
   return t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -92,7 +92,8 @@ function onKeyDown(e: KeyboardEvent) {
     });
   }
   // While the click-to-type caret is showing, plain letters belong to the new text box (handled by the canvas).
-  if (s.caret && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) return;
+  // Digits and "?" stay shortcuts (see caretKeepsShortcut).
+  if (s.caret && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !caretKeepsShortcut(e)) return;
   if (e.key === 'Delete' || e.key === 'Backspace') return sel ? run(deleteSelected) : undefined;
   if (e.key === 'Enter' && s.selectedIds.length === 1) {
     const el = s.elements.find((x) => x.id === s.selectedIds[0]);

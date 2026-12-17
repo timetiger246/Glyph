@@ -82,9 +82,12 @@ export function SelectionOverlay() {
   const fontSize = useApp((s) => s.style.fontSize);
   const tool = useApp((s) => s.tool);
 
+  // Text gets a few pixels of breathing room so the frame and handles don't sit on the first and last letters.
+  const framed = <T extends { type: string; x: number; y: number; width: number; height: number }>(el: T): T =>
+    el.type === 'text' ? { ...el, x: el.x - 6 / v.zoom, y: el.y - 3 / v.zoom, width: el.width + 12 / v.zoom, height: el.height + 6 / v.zoom } : el;
   const outlines = sel.map((el) => {
     if (isLinear(el)) return null;
-    const pts = corners(el).map((p) => worldToScreen(p, v));
+    const pts = corners(framed(el)).map((p) => worldToScreen(p, v));
     return <polygon key={el.id} points={poly(pts)} className={sel.length > 1 ? 'g-sel-outline faint' : 'g-sel-outline'} />;
   });
 
@@ -109,7 +112,7 @@ export function SelectionOverlay() {
           : small
             ? ['nw', 'ne', 'se', 'sw']
             : ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
-      handles = <Handles box={el} angle={el.angle} v={v} kinds={kinds} rotate />;
+      handles = <Handles box={framed(el)} angle={el.angle} v={v} kinds={kinds} rotate />;
     }
   } else if (tool === 'select' && !editingId && sel.length > 1) {
     const b = commonBounds(sel)!;

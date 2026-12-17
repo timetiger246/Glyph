@@ -215,6 +215,25 @@ export function actionForCombo(combo: string, context: 'canvas' | 'text'): strin
   return null;
 }
 
+/**
+ * Keys that still act as shortcuts while the click-to-type caret is showing.
+ * Letters and digits start a text box (notes often begin with "6CO2" or "1."),
+ * but "?" right after a click almost always means "show shortcuts" (the welcome
+ * hint teaches exactly that), so it opens them instead of being typed.
+ */
+export function caretKeepsShortcut(e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.key !== '?') return false;
+  const combo = comboFromEvent(e);
+  return !!combo && !!actionForCombo(combo, 'canvas');
+}
+
+/** True for a digit that is also a tool shortcut, so we can explain why it was typed instead. */
+export function isDigitShortcut(e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey || !/^[0-9]$/.test(e.key)) return false;
+  const combo = comboFromEvent(e);
+  return !!combo && !!actionForCombo(combo, 'canvas');
+}
+
 /** Other actions that already use a combo where it would clash with `id`. */
 export function conflictsFor(id: string, combo: string): ActionDef[] {
   const me = ACTIONS.find((a) => a.id === id)!;

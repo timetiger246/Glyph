@@ -5,6 +5,7 @@ import {
   getElement, getState, pushHistory, selectedElements, setState, snapshot, toast, updateElements, type AppState,
 } from './store';
 import type { GlyphElement, Point, StyleDefaults, TextElement, Tool, Viewport } from './types';
+import { peerEditing } from '../collab/state';
 
 // ---------------------------------------------------------------------------
 // Tools & selection
@@ -70,6 +71,12 @@ export function takeCaretRequest(): CaretRequest {
 
 export function startEditing(id: string, caret: CaretRequest = 'end', before?: ReturnType<typeof snapshot>) {
   const s = getState();
+  // Live boards: one person types in a text box at a time.
+  const typing = peerEditing(id);
+  if (typing) {
+    toast(`${typing.name} is typing in this box right now.`);
+    return;
+  }
   if (s.editingId && s.editingId !== id) endEditing();
   editStart = { snapshot: before ?? snapshot(), caret };
   setState({ editingId: id, selectedIds: [id], caret: null, tool: s.toolLocked ? s.tool : 'select' });
@@ -263,7 +270,7 @@ export function stopViewportAnimation() {
   anim = null;
 }
 
-function viewportSize() {
+export function viewportSize() {
   const el = document.querySelector('.g-canvas');
   return el ? { w: el.clientWidth, h: el.clientHeight } : { w: window.innerWidth, h: window.innerHeight };
 }

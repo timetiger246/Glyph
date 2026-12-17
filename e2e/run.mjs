@@ -30,7 +30,7 @@ for (let i = 0; ; i++) {
   } catch {
     /* not up yet */
   }
-  if (i > 150) throw new Error(`Vite did not start (is another Glyph dev server running?)\n${serverLog}`);
+  if (i > 150) throw new Error(`Vite did not start (is another Glypha dev server running?)\n${serverLog}`);
   await new Promise((r) => setTimeout(r, 200));
 }
 
@@ -85,6 +85,8 @@ async function fresh() {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(URL);
   await page.waitForSelector('.g-canvas');
+  // Most tests type straight after a click, so they turn on "Click to type" (off by default).
+  await page.evaluate(() => window.__glyph.setState({ clickToType: true }));
 }
 
 const state = () => page.evaluate(() => window.__glyph.getState());
@@ -764,6 +766,101 @@ await test('Settings opens from the ☰ menu and remembers choices', async () =>
   eq([st.wheelZooms, st.themeAnimation, st.themeSystem, st.toolLocked], [false, 'none', true, true], 'settings saved');
 });
 
+await test('by default, a click on empty space with the Select tool makes no text box; double-click does', async () => {
+  await page.evaluate(() => window.__glyph.setState({ clickToType: false }));
+  await page.mouse.click(500, 400);
+  await page.keyboard.type('hello');
+  eq((await elements()).length, 0, 'a click and typing makes nothing');
+  eq((await state()).caret, null, 'no caret is placed');
+  await page.keyboard.press('1'); // the letters above were tool shortcuts; back to Select
+  await page.mouse.dblclick(500, 400);
+  await page.keyboard.type('hello');
+  await page.keyboard.press('Escape');
+  eq(show((await elements())[0].doc), ['hello'], 'double-click starts a text box');
+});
+
+await test('after clicking the board, ? still opens the shortcuts but letters and numbers type', async () => {
+  await page.mouse.click(500, 400);
+  await page.keyboard.press('Shift+Slash');
+  eq((await state()).dialog, 'shortcuts', '? opens the shortcuts after a click');
+  eq((await elements()).length, 0, 'no stray "?" text box');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(500, 400);
+  await page.keyboard.type('6CO2');
+  await page.keyboard.press('Escape');
+  eq(show((await elements())[0].doc), ['6CO2'], 'a note can start with a number');
+  eq((await state()).tool, 'select', 'the digit did not switch tools');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(500, 250);
+  await page.keyboard.type('photosynthesis');
+  await page.keyboard.press('Escape');
+  eq(show((await elements())[1].doc), ['photosynthesis'], 'letters start a text box, even shortcut letters like p');
+});
+
+await test('export starts on the whole board, even with something selected', async () => {
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('One');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(400, 500);
+  await page.keyboard.type('Two');
+  await page.keyboard.press('Escape');
+  eq((await state()).selectedIds.length, 1, 'one box selected');
+  await page.keyboard.press(`${MOD}+Shift+E`);
+  await page.waitForSelector('.g-modal');
+  eq(await page.isChecked('text=Only selected'), false, 'Only selected starts unticked');
+});
+
+await test('touch: two fingers pinch-zoom and pan, and a finger never draws once a pen is used', async () => {
+  await context.close();
+  context = await browser.newContext({ viewport: { width: 1000, height: 760 }, hasTouch: true });
+  page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(URL);
+  await page.waitForSelector('.g-canvas');
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  // Pinch out: fingers 100px apart spread to 300px apart.
+  const z0 = (await state()).viewport.zoom;
+  await touch('touchStart', [[450, 400]]);
+  await touch('touchStart', [[450, 400], [550, 400]]);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', [[450 - i * 10, 400], [550 + i * 10, 400]]);
+  await touch('touchEnd', []);
+  const z1 = (await state()).viewport.zoom;
+  assert(z1 > z0 * 2.5, `pinch zoomed in (from ${z0} to ${z1})`);
+  // Two fingers moving together pan.
+  const x0 = (await state()).viewport.x;
+  await touch('touchStart', [[400, 400]]);
+  await touch('touchStart', [[400, 400], [500, 400]]);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', [[400 + i * 10, 400], [500 + i * 10, 400]]);
+  await touch('touchEnd', []);
+  assert(Math.abs((await state()).viewport.x - x0 - 100) < 2, 'two-finger drag pans');
+  // One finger with the pen tool draws...
+  await page.keyboard.press('2');
+  await touch('touchStart', [[300, 300]]);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', [[300 + i * 10, 300 + i * 4]]);
+  await touch('touchEnd', []);
+  eq((await elements()).length, 1, 'a finger draws before any pen is used');
+  // ...a second finger landing mid-stroke turns it into a pinch and drops the half-drawn line.
+  await touch('touchStart', [[300, 500]]);
+  for (let i = 1; i <= 5; i++) await touch('touchMove', [[300 + i * 10, 500]]);
+  await touch('touchStart', [[350, 500], [450, 500]]);
+  await touch('touchMove', [[340, 500], [470, 500]]);
+  await touch('touchEnd', []);
+  eq((await elements()).length, 1, 'the stroke the pinch interrupted is dropped');
+  // After a stylus stroke, fingers only move the board (palm rejection).
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 600, y: 300, button: 'left', clickCount: 1, pointerType: 'pen', force: 0.5 });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 600 + i * 10, y: 300, button: 'left', buttons: 1, pointerType: 'pen', force: 0.5 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 700, y: 300, button: 'left', clickCount: 1, pointerType: 'pen' });
+  eq((await elements()).length, 2, 'the pen draws');
+  await page.keyboard.press('2');
+  const x1 = (await state()).viewport.x;
+  await touch('touchStart', [[300, 600]]);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', [[300 + i * 10, 600]]);
+  await touch('touchEnd', []);
+  eq((await elements()).length, 2, 'a finger (or palm) does not draw once a pen has been used');
+  assert(Math.abs((await state()).viewport.x - x1 - 100) < 2, 'it pans instead');
+});
+
 await test('student-friendly toolbar: ranked order, number keys, tips, tooltips', async () => {
   const order = await page.$$eval('.g-dock [data-tool]', (els) => els.map((e) => e.dataset.tool));
   eq(order, ['select', 'draw', 'highlighter', 'text', 'eraser', 'arrow', 'rectangle', 'ellipse', 'line', 'hand'], 'most important tools first');
@@ -799,7 +896,8 @@ await test('highlighter: wide see-through marker that sits behind text and never
   await page.keyboard.type('Mitochondria');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.__glyph.setState({ smartWrite: true }));
+  // Smart Highlight is on by default; this test checks the raw marker stroke.
+  await page.evaluate(() => window.__glyph.setState({ smartWrite: true, smartHighlight: false }));
   await page.keyboard.press('m');
   eq((await state()).tool, 'highlighter', 'M picks the highlighter');
   eq(await page.locator('.g-panel[aria-label="Highlighter"]').count(), 1, 'highlighter panel');
@@ -838,8 +936,11 @@ await test('Smart Highlight snaps a rough swipe onto the words it touched', asyn
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.keyboard.press('m');
+  eq((await state()).smartHighlight, true, 'on by default');
   await page.click('.g-panel .g-toggle:has-text("Snap neatly")');
-  eq((await state()).smartHighlight, true, 'toggle in the panel');
+  eq((await state()).smartHighlight, false, 'toggle in the panel turns it off');
+  await page.click('.g-panel .g-toggle:has-text("Snap neatly")');
+  eq((await state()).smartHighlight, true, 'and back on');
   const text = (await elements())[0];
   // A wobbly, slanted swipe across "mitochondria" on the first line.
   await page.mouse.move(452, 306);
@@ -873,13 +974,69 @@ await test('Smart Highlight snaps a rough swipe onto the words it touched', asyn
   await page.mouse.move(440, 335, { steps: 4 });
   await page.mouse.up();
   await page.waitForTimeout(300);
-  eq((await elements()).filter((e) => e.type === 'draw').length, 3, 'a bar on each line');
+  // One bar per line; the one over "The" sits right next to the "mitochondria" bar, so they join.
+  const after = (await elements()).filter((e) => e.type === 'draw');
+  eq(after.length, 2, 'a bar on each line, and "The" joins the bar beside it');
+  assert(after.some((b) => b.x < bar.x - 5 && b.x + b.width >= bar.x + bar.width - 1), 'the joined bar spans "The mitochondria"');
   await page.screenshot({ path: join(out, 'smart-highlight.png') });
   // Off: strokes stay as drawn.
   await page.click('.g-panel .g-toggle:has-text("Snap neatly")');
   await page.mouse.move(452, 360); await page.mouse.down(); await page.mouse.move(520, 370, { steps: 5 }); await page.mouse.up();
   const last = (await elements()).filter((e) => e.type === 'draw').pop();
   assert(last.points.length > 2, 'raw stroke kept when off');
+});
+
+await test('Smart Highlight joins highlights on neighbouring words into one', async () => {
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('the cell membrane is thin');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  // Where are "cell" and "membrane" on screen?
+  const words = await page.evaluate(() => {
+    const node = document.querySelector('.g-text');
+    const t = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode();
+    const box = (w) => {
+      const i = t.data.indexOf(w);
+      const r = document.createRange();
+      r.setStart(t, i);
+      r.setEnd(t, i + w.length);
+      const b = r.getBoundingClientRect();
+      return { x0: b.left + 2, x1: b.right - 2, y: b.top + b.height / 2 };
+    };
+    return { cell: box('cell'), membrane: box('membrane') };
+  });
+  await page.keyboard.press('m');
+  const swipe = async ({ x0, x1, y }) => {
+    await page.mouse.move(x0, y);
+    await page.mouse.down();
+    for (let x = x0; x <= x1; x += 6) await page.mouse.move(x, y + 1);
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+  };
+  await swipe(words.cell);
+  eq((await elements()).filter((e) => e.type === 'draw').length, 1, 'one bar over "cell"');
+  await swipe(words.membrane);
+  const bars = (await elements()).filter((e) => e.type === 'draw');
+  eq(bars.length, 1, 'highlighting "membrane" next to it joins into one bar');
+  const span = await page.evaluate(() => {
+    const b = window.__glyph.getState().elements.find((e) => e.type === 'draw');
+    return b.points.map((p) => b.x + p.x);
+  });
+  const toWorldX = async (x) => page.evaluate((x) => { const v = window.__glyph.getState().viewport; return (x - v.x) / v.zoom; }, x);
+  assert(span[0] <= (await toWorldX(words.cell.x1)) && span[1] >= (await toWorldX(words.membrane.x0)), 'the bar covers both words');
+  // A highlight on a word further along the line, past a gap, stays separate.
+  const far = await page.evaluate(() => {
+    const node = document.querySelector('.g-text');
+    const t = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode();
+    const i = t.data.indexOf('thin');
+    const r = document.createRange();
+    r.setStart(t, i);
+    r.setEnd(t, i + 4);
+    const b = r.getBoundingClientRect();
+    return { x0: b.left + 2, x1: b.right - 2, y: b.top + b.height / 2 };
+  });
+  await swipe(far);
+  eq((await elements()).filter((e) => e.type === 'draw').length, 2, '"thin" (two words away) gets its own bar');
 });
 
 await test('LaTeX fractions paste as real stacked fractions that edit, copy and export', async () => {
@@ -1047,14 +1204,15 @@ await test('multiple boards: create, switch, rename, delete, and upgrade from on
   await page.click('.g-boards-btn');
   await page.click('.g-boards >> text=New board');
   eq((await elements()).length, 0, 'new board is empty');
-  eq((await state()).title, 'Untitled', 'new board title');
+  const dated = (await state()).title;
+  assert(/^Notes \S+ \S+$/.test(dated), `new board is named by date, got ${dated}`);
   await page.mouse.click(400, 300);
   await page.keyboard.type('Chemistry');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.click('.g-boards-btn');
   const names = await page.$$eval('.g-board-name', (els) => els.map((e) => e.textContent));
-  eq(names, ['Untitled', 'Bio notes'], 'both boards listed, newest first');
+  eq(names, [dated, 'Bio notes'], 'both boards listed, newest first');
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(out, 'boards.png') });
   await page.click('.g-board-open:has-text("Bio notes")');
@@ -1063,8 +1221,8 @@ await test('multiple boards: create, switch, rename, delete, and upgrade from on
   eq(show((await elements())[0].doc), ['Biology'], 'its content came back');
   // Rename the other board from the list.
   await page.click('.g-boards-btn');
-  await page.hover('.g-board-row:has-text("Untitled")');
-  await page.click('[aria-label="Rename Untitled"]');
+  await page.hover(`.g-board-row:has-text("${dated}")`);
+  await page.click(`[aria-label="Rename ${dated}"]`);
   await page.fill('.g-board-name-input', 'Chem');
   await page.keyboard.press('Enter');
   eq(await page.$$eval('.g-board-name', (els) => els.map((e) => e.textContent).sort()), ['Bio notes', 'Chem'], 'renamed');
@@ -1125,6 +1283,43 @@ await test('export project JSON and import it back without losing formatting', a
   await chooser.setFiles(path);
   await page.waitForFunction(() => window.__glyph.getState().elements.length === 1);
   eq(show((await elements())[0].doc), SULFATE, 'imported');
+});
+
+await test('backup: after a week of work a reminder offers to back up every board, and the file restores them all', async () => {
+  // Two boards with real work on them.
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('Biology');
+  await page.keyboard.press('Escape');
+  await page.fill('.g-title', 'Bio');
+  await page.keyboard.press('Enter');
+  for (let i = 0; i < 24; i++) await drawRect(page, 80 + (i % 12) * 55, 450 + Math.floor(i / 12) * 60, 115 + (i % 12) * 55, 490 + Math.floor(i / 12) * 60);
+  await page.keyboard.press('Alt+N');
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('Chemistry');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  eq(await page.locator('.g-backup').count(), 0, 'no reminder for a brand-new student');
+  // Pretend Glypha was first used 10 days ago.
+  await page.evaluate(() => localStorage.setItem('glyph:backup:v1', JSON.stringify({ firstSeen: Date.now() - 10 * 864e5 })));
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  await page.waitForSelector('.g-backup', { timeout: 5000 });
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('.g-backup button:has-text("Back up all boards")')]);
+  eq(await page.locator('.g-backup').count(), 0, 'reminder goes away');
+  const path = await download.path();
+  const json = JSON.parse(await (await import('node:fs/promises')).readFile(path, 'utf8'));
+  eq(json.type, 'glypha-backup', 'backup format');
+  eq(json.boards.map((b) => b.title).sort(), ['Bio', (await state()).title].sort(), 'both boards in the file');
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  await page.waitForTimeout(400);
+  eq(await page.locator('.g-backup').count(), 0, 'no reminder right after backing up');
+  // Restore: both boards come back as new boards.
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press(`${MOD}+O`)]);
+  await chooser.setFiles(path);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('glyph:boards:v1')).boards.length === 4, null, { timeout: 5000 });
+  const titles = await page.evaluate(() => JSON.parse(localStorage.getItem('glyph:boards:v1')).boards.map((b) => b.title));
+  eq(titles.filter((t) => t === 'Bio').length, 2, 'Bio restored alongside the original');
 });
 
 await test('PNG export renders text and shapes', async () => {
@@ -1217,6 +1412,205 @@ await test('many objects: panning stays responsive', async () => {
   assert(rendered < 2000, `culling limits DOM nodes (${rendered} of 2000)`);
   assert(ms < 40, `average frame ${ms.toFixed(1)}ms`);
   console.log(`      (avg ${ms.toFixed(1)}ms per pan frame, ${rendered} nodes rendered)`);
+});
+
+// ---------------------------------------------------------------------------
+// Live collaboration (two browsers in one room through the dev server's relay)
+// ---------------------------------------------------------------------------
+
+/** A second person, in their own browser profile. */
+async function secondPerson(hash) {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: URL.slice(0, -1) });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`[B] ${e.message}`));
+  p.on('console', (m) => m.type() === 'error' && errors.push(`[B] ${m.text()}`));
+  await p.goto(URL + (hash ?? ''));
+  await p.waitForSelector('.g-canvas');
+  return { ctx, p };
+}
+
+async function startLive(pg) {
+  await pg.click('.g-share-btn');
+  await pg.click('.g-modal button:has-text("Start live session")');
+  await pg.waitForSelector('.g-share-status.connected', { timeout: 5000 });
+  return (await pg.textContent('.g-code')).trim();
+}
+
+async function drawRect(pg, x1, y1, x2, y2) {
+  await pg.click('.g-dock [data-tool=rectangle]');
+  await pg.mouse.move(x1, y1);
+  await pg.mouse.down();
+  await pg.mouse.move((x1 + x2) / 2, (y1 + y2) / 2, { steps: 4 });
+  await pg.mouse.move(x2, y2, { steps: 4 });
+  await pg.mouse.up();
+}
+
+await test('live: invite link joins, edits sync both ways, cursors show the tool', async () => {
+  // Host: some content, then go live.
+  await drawRect(page, 300, 300, 460, 400);
+  const code = await startLive(page);
+  assert(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code), `code looks right (${code})`);
+  const link = await page.inputValue('.g-modal input[aria-label="Invite link"]');
+  assert(link.endsWith(`#join=${code}`), `invite link (${link})`);
+  await page.click('.g-modal button[aria-label="Close"]');
+
+  // Guest opens the invite link and joins.
+  const { ctx, p: guest } = await secondPerson(link.slice(link.indexOf('#')));
+  try {
+    await guest.waitForSelector('.g-modal >> text=You’ve been invited');
+    await guest.fill('.g-modal input.g-input:not(.g-code-input)', 'Sam');
+    await guest.press('.g-modal input.g-input:not(.g-code-input)', 'Tab');
+    await guest.click('.g-modal button[type=submit]');
+    await guest.waitForFunction(() => window.__glyph.getState().elements.length === 1, null, { timeout: 5000 });
+    assert(!(await guest.isVisible('.g-modal')), 'dialog closes after joining');
+    eq((await guest.evaluate(() => window.__glyph.getState().title)), 'Untitled', 'board title comes along');
+
+    // The host sees the guest: a face in the top bar and a cursor with their tool.
+    await page.waitForSelector('.g-face', { timeout: 5000 });
+    await guest.click('.g-dock [data-tool=draw]');
+    await guest.mouse.move(500, 500);
+    await guest.mouse.move(520, 510, { steps: 3 });
+    await page.waitForSelector('.g-peer-cursor[data-peer="Sam"][data-tool="draw"]', { timeout: 5000 });
+
+    // Guest draws; host gets the stroke. Host draws; guest gets the shape.
+    await guest.mouse.down();
+    for (let i = 0; i < 12; i++) await guest.mouse.move(520 + i * 12, 510 + Math.sin(i) * 20);
+    await page.waitForFunction(() => window.__glyph.getState().elements.some((e) => e.type === 'draw'), null, { timeout: 5000 });
+    // While Sam is still drawing, the host already sees the stroke growing.
+    await guest.mouse.up();
+    await drawRect(page, 700, 200, 820, 300);
+    await guest.waitForFunction(() => window.__glyph.getState().elements.filter((e) => e.type === 'rectangle').length === 2, null, { timeout: 5000 });
+    await page.mouse.move(760, 330);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: join(out, 'live-host.png') });
+    await guest.screenshot({ path: join(out, 'live-guest.png') });
+
+    // Undo on the host only takes back the host's own rectangle, not Sam's ink.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press(`${MOD}+Z`);
+    await guest.waitForFunction(() => window.__glyph.getState().elements.filter((e) => e.type === 'rectangle').length === 1, null, { timeout: 5000 });
+    const hostEls = await elements();
+    assert(hostEls.some((e) => e.type === 'draw'), 'Sam’s stroke survives the host’s undo');
+
+    // Both boards are the same.
+    await page.waitForTimeout(300);
+    const a = (await elements()).map((e) => e.id);
+    const b = await guest.evaluate(() => window.__glyph.getState().elements.map((e) => e.id));
+    eq(b, a, 'same elements in the same order');
+
+    // Host ends the session: the guest keeps a private copy.
+    await page.click('.g-share-btn');
+    await page.click('.g-modal button:has-text("End session for everyone")');
+    await guest.waitForSelector('.g-share-btn:not(.live)', { timeout: 5000 });
+    const kept = await guest.evaluate(() => window.__glyph.getState().elements.length);
+    eq(kept, a.length, 'guest keeps the board');
+  } finally {
+    await ctx.close();
+  }
+});
+
+await test('live: a phone can follow a laptop, the invite has a QR code, and two people can’t follow each other', async () => {
+  // Pretend this computer is on Wi-Fi at 192.168.1.6, so the invite link and QR code use that address.
+  await page.route('**/__glypha/lan', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ addresses: ['192.168.1.6'], port: 5173, exposed: true }) }));
+  const code = await startLive(page);
+  const link = await page.inputValue('.g-modal input[aria-label="Invite link"]');
+  eq(link, `http://192.168.1.6:5173/#join=${code}`, 'invite link uses the Wi-Fi address, not localhost');
+  eq(await page.locator('.g-modal .g-qr').count(), 1, 'QR code shown');
+  await page.click('.g-modal button[aria-label="Close"]');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const phone = await ctx.newPage();
+    phone.on('pageerror', (e) => errors.push(`[phone] ${e.message}`));
+    await phone.goto(URL + '#join=' + code);
+    await phone.click('.g-modal button[type=submit]');
+    await phone.waitForSelector('.g-share-btn.live', { timeout: 5000 });
+    await phone.waitForSelector('.g-face', { timeout: 5000 });
+    await page.waitForSelector('.g-face', { timeout: 5000 });
+    // On a phone the face is tappable (the top bars used to overlap it).
+    await phone.tap('.g-face');
+    await phone.waitForSelector('.g-follow-banner');
+    await page.evaluate(() => window.__glyph.setState({ viewport: { x: -1500, y: -900, zoom: 2.5 } }));
+    const seen = (pg) =>
+      pg.evaluate(() => {
+        const v = window.__glyph.getState().viewport;
+        const r = document.querySelector('.g-canvas').getBoundingClientRect();
+        return { l: -v.x / v.zoom, t: -v.y / v.zoom, r: (r.width - v.x) / v.zoom, b: (r.height - v.y) / v.zoom };
+      });
+    await phone.waitForFunction(() => window.__glyph.getState().viewport.zoom < 1.2, null, { timeout: 5000 });
+    const [a, b] = [await seen(page), await seen(phone)];
+    assert(b.l <= a.l + 2 && b.r >= a.r - 2 && b.t <= a.t + 2 && b.b >= a.b - 2, `the phone sees everything the laptop sees (${JSON.stringify(a)} vs ${JSON.stringify(b)})`);
+    // The laptop can't follow the phone back while the phone follows it.
+    await page.click('.g-face');
+    await page.waitForTimeout(300);
+    eq(await page.locator('.g-follow-banner').count(), 0, 'no mutual following');
+  } finally {
+    await ctx.close();
+  }
+});
+
+await test('live: a wrong code says so and opens nothing', async () => {
+  await page.click('.g-share-btn');
+  await page.fill('.g-modal .g-code-input', 'ZZZZ-ZZZZ');
+  await page.click('.g-modal button[type=submit]');
+  await page.waitForSelector('.g-share-error', { timeout: 5000 });
+  const msg = await page.textContent('.g-share-error');
+  assert(msg.includes('No live board uses ZZZZ-ZZZZ'), msg);
+  const boards = await page.evaluate(() => JSON.parse(localStorage.getItem('glyph:boards:v1')).boards.length);
+  eq(boards, 1, 'no board created');
+});
+
+await test('live: someone typing in a box keeps others out of it, refresh rejoins', async () => {
+  const code = await startLive(page);
+  await page.click('.g-modal button[aria-label="Close"]');
+  const { ctx, p: guest } = await secondPerson();
+  try {
+    await guest.click('.g-share-btn');
+    await guest.fill('.g-modal .g-code-input', code.toLowerCase());
+    await guest.click('.g-modal button[type=submit]');
+    await page.waitForSelector('.g-face', { timeout: 5000 });
+    // Host types a note.
+    await page.mouse.click(400, 400);
+    await page.keyboard.type('H2O notes');
+    await guest.waitForFunction(() => window.__glyph.getState().elements.some((e) => e.type === 'text' && JSON.stringify(e.doc).includes('H2O notes')), null, { timeout: 5000 });
+    await guest.waitForSelector('.g-peer-sel.typing', { timeout: 5000 });
+    // The guest can't start typing in the same box.
+    const box = await guest.evaluate(() => window.__glyph.getState().elements.find((e) => e.type === 'text').id);
+    await guest.evaluate((id) => {
+      const el = document.querySelector(`[data-id="${id}"]`) ?? document.querySelector('.g-text');
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: r.left + 5, clientY: r.top + 5 }));
+    }, box);
+    await guest.waitForTimeout(200);
+    eq(await guest.evaluate(() => window.__glyph.getState().editingId), null, 'guest is kept out of the box being typed in');
+    await page.keyboard.press('Escape');
+
+    // Follow: the guest clicks the host's face and their view tracks the host's.
+    await guest.click('.g-face');
+    await guest.waitForSelector('.g-follow-banner');
+    await page.evaluate(() => window.__glyph.setState({ viewport: { x: -2000, y: -1500, zoom: 2 } }));
+    // The guest's window is smaller, so it zooms out a little to show the host's whole view.
+    await guest.waitForFunction(() => window.__glyph.getState().viewport.zoom > 1.5, null, { timeout: 5000 });
+    const centres = await Promise.all(
+      [page, guest].map((pg) =>
+        pg.evaluate(() => {
+          const v = window.__glyph.getState().viewport;
+          return [Math.round((innerWidth / 2 - v.x) / v.zoom), Math.round((innerHeight / 2 - v.y) / v.zoom)];
+        }),
+      ),
+    );
+    assert(Math.abs(centres[0][0] - centres[1][0]) <= 2 && Math.abs(centres[0][1] - centres[1][1]) <= 2, `same view centre (${centres})`);
+    await guest.keyboard.press('Escape');
+    await guest.waitForSelector('.g-follow-banner', { state: 'detached' });
+
+    // Guest refreshes: still on the live board, with everything.
+    await guest.reload();
+    await guest.waitForSelector('.g-share-btn.live', { timeout: 5000 });
+    await guest.waitForFunction(() => window.__glyph.getState().elements.some((e) => e.type === 'text'), null, { timeout: 5000 });
+    await page.waitForSelector('.g-face', { timeout: 5000 });
+  } finally {
+    await ctx.close();
+  }
 });
 
 await browser.close();

@@ -12,23 +12,36 @@ npm run dev          # http://localhost:5173
 npm test             # unit tests (clipboard parsing, rich text, serialization, geometry)
 npm run test:e2e     # end-to-end tests in real Chrome with the real system clipboard
 npm run build        # type-check and production build into dist/
+npm start            # serve dist/ and live collaboration from one Node process (PORT, default 8080)
 ```
 
 `test:e2e` looks for Chrome or Chromium in the usual places; set `CHROME_PATH` to point at another one. Stop any other `npm run dev` for this project first. Screenshots land in `e2e/output/`. One test downloads the Smart Write model (about 60 MB) the first time; set `SKIP_MODEL=1` to skip it, or `ONLY=<text>` to run only tests whose name contains that text.
 
+### Live collaboration: sharing with people on other computers
+
+`npm run dev` already runs the live-collaboration relay, so on one computer sharing just works.
+
+**Testing on your phone:** run `npm run dev:phone` instead (phone and computer on the same Wi-Fi), open Share and start a live session. The invite link uses your computer's Wi-Fi address and the dialog shows a QR code: point your phone's camera at it to open the board there.
+
+To share over the internet, deploy the app with `npm run build && npm start` on any host that runs Node and allows WebSockets (Render, Railway, Fly.io, a VPS…). Static-only hosts (GitHub Pages, Netlify, Vercel's static hosting) can serve the app, but then live sharing needs the relay running somewhere else: build with `VITE_COLLAB_URL=wss://your-relay.example.com/collab`.
+
 ## Using Glypha
 
-- **Typing:** click anywhere and start typing. You can also double-click, or use the Text tool (<kbd>T</kbd>).
+- **Typing:** double-click anywhere, or use the Text tool (<kbd>T</kbd>) and click. With the Select tool, a single click on empty space just clears the selection. If you prefer "click anywhere and start typing", turn on **Click to type** in Settings; then <kbd>?</kbd> right after a click still opens the shortcuts, and <kbd>Esc</kbd> first lets number keys switch tools.
 - **Pasting:** <kbd>Ctrl</kbd>+<kbd>V</kbd> on the canvas creates a new annotation-style text box (a neat handwriting font, Patrick Hand) with smart wrapping: short snippets keep their natural width, while long passages wrap to a balanced, comfortable reading width. Inside a text box it inserts at the caret. Copied Glypha objects are duplicated. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes without formatting.
 - **Formatting:** select characters and use the floating toolbar, or <kbd>Ctrl</kbd>+<kbd>B</kbd>/<kbd>I</kbd>/<kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>,</kbd> for subscript and <kbd>Ctrl</kbd>+<kbd>.</kbd> for superscript. The toolbar also covers font, size, colour, alignment and a symbol picker (Greek, chemistry, math).
 - **Format science** (flask button, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>): turns plain-text notation such as `H2SO4`, `Ca2+`, `SO42-`, `x^2`, `10^-3`, `x_1` and `->` into real sub/superscripts and symbols. It only runs when you ask for it; pasted text is never altered.
 - **Drawing:** freehand strokes render as smooth ink with tapered, pressure-sensitive width (real pen pressure on a stylus, speed-based on a mouse or trackpad). Every pointer sample is captured, including coalesced events, and rendering is batched per frame so long strokes never lag. There are also rectangle, ellipse, arrow, line and eraser tools. Objects can be moved, resized, rotated, multi-selected, layered, recoloured, duplicated (Alt-drag) and deleted.
 - **Smart Write** (Draw tool panel or main menu): write with the Draw tool, pause, and your handwriting is replaced in place by a text box. Chemistry like H2O becomes H₂O. Ctrl+Z brings the ink back. Recognition runs entirely on your computer with Glypha's own recognizer: an open-source handwriting model ([TrOCR small](https://huggingface.co/Xenova/trocr-small-handwritten), MIT licensed) running in a Web Worker via [transformers.js](https://github.com/huggingface/transformers.js). The first time you turn Smart Write on it downloads the model once (about 60 MB) from Hugging Face; after that it works offline. Your writing never leaves the device. Ink is split into lines, and each line is read separately. Neat, printed writing gives the best results. In browsers that have the built-in [Handwriting Recognition API](https://developer.chrome.com/docs/web-platform/handwriting-recognition) (Chrome on ChromeOS), that is used instead. Strokes you've selected can also be converted with "Convert selection to text".
 - **Navigation:** scroll or pinch to zoom toward the cursor (switch the mouse wheel to scrolling in the menu). Pan with a trackpad, <kbd>Space</kbd>+drag, the middle mouse button or the Hand tool (<kbd>H</kbd>).
-- **Highlighter** (<kbd>M</kbd> or <kbd>3</kbd>): a wide, see-through marker in six highlighter colours. Strokes slide behind the text they cover, so words stay crisp, and Smart Write never turns them into text.
+- **Touch screens:** drag with two fingers to pan and pinch to zoom. Once you've used a stylus, fingers only move the board, so a hand resting on the screen never leaves marks.
+- **Highlighter** (<kbd>M</kbd> or <kbd>3</kbd>): a wide, see-through marker in six highlighter colours. Strokes slide behind the text they cover, so words stay crisp, and Smart Write never turns them into text. Smart Highlight (on by default) snaps a rough swipe onto exactly the words it covers, and a highlight on the word next to an earlier one (same colour, same line) joins it into one bar, so "cell" then "membrane" becomes one highlight over "cell membrane".
 - **Paper** (☰ menu or Settings): blank, dots, lined, graph or Cornell (a cue column left of the centre line and a title band above it). Each board remembers its paper.
 - **Groups:** <kbd>Ctrl</kbd>+<kbd>G</kbd> groups the selection so it moves and styles as one; clicking any part picks up the whole group. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> ungroups. Copies of a group become their own group.
-- **Boards** (the stacked-pages button next to the title, or <kbd>Alt</kbd>+<kbd>B</kbd>): keep a separate board per subject or project. Create (<kbd>Alt</kbd>+<kbd>N</kbd>), switch, rename and delete them. Opening a project file adds it as a new board.
+- **Boards** (the stacked-pages button next to the title, or <kbd>Alt</kbd>+<kbd>B</kbd>): keep a separate board per subject or project. Create (<kbd>Alt</kbd>+<kbd>N</kbd>), switch, rename and delete them. New boards start with a dated name like "Notes 17 Dec"; click the title to rename. Opening a project file adds it as a new board.
+- **Live collaboration** (Share, top right): <b>Start live session</b> gives the board an invite code like `K7QM-4XPA` and a link. Anyone who opens the link, or types the code under <b>Join someone's board</b>, gets the board as a new board in their list and edits it with you in real time. You see each other's cursors with a name tag and the tool in hand (pen, highlighter, eraser, text…), what each person has selected, and who is typing where (one person types in a text box at a time). Click someone's face in the top bar to follow their view; you see the same area they do even on a different-sized screen (a phone following a laptop). Scroll, drag or <kbd>Esc</kbd> stops following. Two people can't follow each other. Undo only takes back your own changes. Refreshing, or a dropped connection, reconnects on its own and catches up. The host's <b>End session for everyone</b> makes the board private again; everybody keeps their copy.
+- **Install it like an app:** on a built or deployed Glypha (`npm run build && npm start`), use your browser's Install button (Chrome/Edge address bar) or Share → Add to Home Screen (iPhone/iPad). It then opens in its own window and works without internet.
+- **Backups:** boards are saved in this browser only, so ☰ → **Back up all boards** downloads every board as one file; **Open project** restores it (each board comes back as a new board). After a week of work without a backup, Glypha offers one.
 - **Saving:** every board autosaves in the browser and is restored on reopen. <kbd>Ctrl</kbd>+<kbd>S</kbd> downloads the open board as a `.glypha` project file (JSON; older `.glyph` files still open) and <kbd>Ctrl</kbd>+<kbd>O</kbd> opens one.
 - **Export** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>): PNG (download or copy) or PDF. PDFs can be A4 or Letter, where long boards continue onto extra pages, or one page that fits the content. Lined, graph and Cornell paper can be included.
 - Press <kbd>?</kbd> (or the keyboard button, top right) for all shortcuts. Click any shortcut there to rebind it; changes are saved in your browser and "Reset all" restores the defaults.
@@ -50,6 +63,10 @@ src/
   canvas/          Canvas (pointer/wheel/keyboard), element views, text editor, selection overlay, clipboard
   persistence/     project format + validation, autosave, file import/export, PNG export
   ui/              top bar, tool dock, panels, text toolbar, dialogs, shortcuts
+  collab/          live collaboration: session, Yjs binding, connection, presence (cursors)
+server/
+  collab.mjs       WebSocket relay: one Yjs document + presence per room (used by Vite and npm start)
+  index.mjs        production server: dist/ + the relay
 ```
 
 ### Rich text
@@ -78,6 +95,12 @@ When copying out of Glypha, the clipboard gets clean `<sub>`/`<sup>` HTML (so Go
 ### Canvas
 
 Elements are absolutely positioned DOM nodes (SVG for shapes, DOM for text) inside one transformed "world" layer, so text stays crisp and selectable at any zoom. Off-screen elements are culled, and re-culling happens only when the view leaves the rendered area. Hit-testing is geometric (`core/geometry.ts`): unfilled shapes are hit only near their outline, so you can click inside a frame to type a label. Undo/redo snapshots the immutable elements array, which shares structure between snapshots and stays cheap.
+
+### Live collaboration
+
+A live board is a [Yjs](https://yjs.dev) document with one map entry per element (`id -> { e: element, z: stacking key }`). Whole elements are last-writer-wins, which fits Glypha's immutable elements, and stacking order is a fractional key per element, so bringing one thing to the front writes one entry. Local changes are batched (about 25 times a second, slower for very long ink strokes) and other people's arrive through `applyExternalElements`, which validates them like an opened file. Undo records which elements *you* changed in each step and only reverts those, so it never wipes out a collaborator's work. Text box sizes measured for someone else's text stay local, since fonts render slightly differently on each computer.
+
+Presence (name, colour, tool, cursor, selection, the text box being typed in, and view for Follow) uses the y-protocols awareness protocol, at most ~30 updates a second. The relay (`server/collab.mjs`) keeps one document per room in memory so late joiners get the whole board; only a client that asks to create a room can create one, so a mistyped code is an error rather than an empty board. Empty rooms are dropped after 10 minutes. Yjs loads only when a board goes live.
 
 ### PNG export
 

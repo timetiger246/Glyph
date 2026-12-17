@@ -12,8 +12,9 @@ import {
 } from './keybindings';
 import { followSystemTheme, pickTheme, setTheme } from './theme';
 import { setSmartWrite } from '../canvas/smartWrite';
+import { ShareDialog } from './Share';
 
-function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
+export function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -42,7 +43,8 @@ function Modal({ title, children, onClose, wide }: { title: string; children: Re
 export function ExportDialog() {
   const hasSelection = useApp((s) => s.selectedIds.length > 0);
   const appTheme = useApp((s) => s.theme);
-  const [onlySelected, setOnlySelected] = useState(hasSelection);
+  // Export the whole board unless the student asks for just the selection.
+  const [onlySelected, setOnlySelected] = useState(false);
   const [background, setBackground] = useState(true);
   const [theme, setTheme] = useState<Theme>(appTheme);
   const [scale, setScale] = useState(2);
@@ -362,21 +364,6 @@ export function SettingsDialog() {
             onChange={(v) => (v === 'system' ? followSystemTheme(true) : pickTheme(v))}
           />
         </Setting>
-        <Setting title="Theme switch animation" hint="Auto uses the circle, or a fade when your computer has animations turned off.">
-          <Seg
-            label="Theme switch animation"
-            value={s.themeAnimation}
-            options={[['auto', 'Auto'], ['circle', 'Circle'], ['fade', 'Fade'], ['none', 'Off']]}
-            onChange={(v) => {
-              setState({ themeAnimation: v });
-              // Play it once so you can see what you picked.
-              if (v === 'none') return;
-              const back = getState().theme;
-              setTimeout(() => setTheme(back === 'dark' ? 'light' : 'dark'), 0);
-              setTimeout(() => setTheme(back), 750);
-            }}
-          />
-        </Setting>
         <Setting title="Paper" hint="Saved with each board.">
           <PaperPicker />
         </Setting>
@@ -387,6 +374,9 @@ export function SettingsDialog() {
         </Setting>
         <Setting title="Keep tool active after drawing" hint="Otherwise Glypha switches back to Select after each shape.">
           <Toggle label="Keep tool active" checked={s.toolLocked} onChange={(v) => setState({ toolLocked: v })} />
+        </Setting>
+        <Setting title="Click to type" hint="With the Select tool, click an empty spot and start typing to add text there. When off, double-click or use the Text tool.">
+          <Toggle label="Click to type" checked={s.clickToType} onChange={(v) => setState({ clickToType: v })} />
         </Setting>
 
         <h3>Highlighter</h3>
@@ -405,10 +395,27 @@ export function SettingsDialog() {
             Edit shortcuts…
           </button>
         </Setting>
-        <Setting title="Welcome hint" hint="Show the “Click anywhere and start typing” hint again on an empty board.">
+        <Setting title="Welcome hint" hint="Show the welcome tips again on an empty board.">
           <button className="g-secondary" disabled={!s.hintDismissed} onClick={() => setState({ hintDismissed: false })}>
             Show again
           </button>
+        </Setting>
+
+        <h3>Extras</h3>
+        <Setting title="Theme switch animation" hint="Auto uses the circle, or a fade when your computer has animations turned off.">
+          <Seg
+            label="Theme switch animation"
+            value={s.themeAnimation}
+            options={[['auto', 'Auto'], ['circle', 'Circle'], ['fade', 'Fade'], ['none', 'Off']]}
+            onChange={(v) => {
+              setState({ themeAnimation: v });
+              // Play it once so you can see what you picked.
+              if (v === 'none') return;
+              const back = getState().theme;
+              setTimeout(() => setTheme(back === 'dark' ? 'light' : 'dark'), 0);
+              setTimeout(() => setTheme(back), 750);
+            }}
+          />
         </Setting>
       </div>
     </Modal>
@@ -420,5 +427,6 @@ export function Dialogs() {
   if (dialog === 'export') return <ExportDialog />;
   if (dialog === 'shortcuts') return <ShortcutsDialog />;
   if (dialog === 'settings') return <SettingsDialog />;
+  if (dialog === 'share') return <ShareDialog />;
   return null;
 }

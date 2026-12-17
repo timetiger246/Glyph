@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from 'react';
 import { resetView, resetZoom, setTool, unlockAll, zoomBy, zoomToFit } from '../core/actions';
 import { canRedo, canUndo, redo, setState, undo, useApp } from '../core/store';
 import type { Tool, Paper } from '../core/types';
-import { exportProjectFile, openProjectPicker } from '../persistence/files';
-import { createBoard, useBoards } from '../persistence/storage';
+import { exportAllBoards, exportProjectFile, openProjectPicker } from '../persistence/files';
+import { backupDue, createBoard, daysSinceBackup, snoozeBackup, useBoards } from '../persistence/storage';
 import { BoardsMenu } from './Boards';
 import { I } from './icons';
 import { LogoMark } from './Logo';
 import { pickTheme } from './theme';
 import { bindingsFor, keysFor, useBindings } from './keybindings';
+import { ShareButton } from './Share';
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 export const MOD = isMac ? '⌘' : 'Ctrl';
@@ -107,6 +108,7 @@ function TitleInput() {
       className="g-title"
       value={draft}
       aria-label="Project title"
+      title="Click to rename this board"
       spellCheck={false}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => setState({ title: draft.trim() || 'Untitled' })}
@@ -190,7 +192,9 @@ function MainMenu({ onClose }: { onClose: () => void }) {
       {item(<I.boards />, 'All boards…', () => setState({ boardsOpen: true }), keysFor('file.boards'))}
       {item(<I.upload />, 'Open project…', openProjectPicker, `${MOD}+O`)}
       {item(<I.download />, 'Save project file', exportProjectFile, `${MOD}+S`)}
+      {item(<I.download />, 'Back up all boards', exportAllBoards)}
       {item(<I.image />, 'Export PNG or PDF…', () => setState({ dialog: 'export' }), `${MOD}+⇧+E`)}
+      {item(<I.people />, 'Share or join a live board…', () => setState({ dialog: 'share' }))}
       <div className="g-menu-sep" />
       <div className="g-menu-label">Paper</div>
       <PaperPicker />
@@ -220,6 +224,8 @@ export function TopBar() {
         <BoardsMenu />
       </div>
       <div className="g-ui g-topbar right">
+        <ShareButton />
+        <span className="g-sep" />
         <div className="g-theme-switch" role="radiogroup" aria-label="Theme">
           {(['light', 'dark'] as const).map((t) => (
             <button
@@ -310,6 +316,46 @@ export function ZoomControls() {
 // Toast & hints
 // ---------------------------------------------------------------------------
 
+/**
+ * Boards only live in this browser: clearing browsing data or switching computers
+ * loses them. After a week of real work without a backup, offer one, quietly.
+ */
+export function BackupNudge() {
+  const boards = useBoards().boards;
+  const busy = useApp((s) => !!s.dialog || !!s.editingId);
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    const check = () => setDue(backupDue());
+    check();
+    const t = setInterval(check, 30 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [boards.length]);
+  if (!due || busy) return null;
+  const days = daysSinceBackup();
+  return (
+    <div className="g-ui g-backup" role="status">
+      <div className="g-backup-text">
+        <I.download />
+        <span>
+          <b>Keep your notes safe</b>
+          <br />
+          {days === null
+            ? 'Your boards are only saved in this browser. Download a backup in case it gets cleared.'
+            : `Your last backup was ${days} days ago. Boards are only saved in this browser.`}
+        </span>
+      </div>
+      <div className="g-backup-actions">
+        <button className="g-secondary sm" onClick={() => { snoozeBackup(3); setDue(false); }}>
+          Not now
+        </button>
+        <button className="g-primary sm" onClick={() => { exportAllBoards(); setDue(false); }}>
+          Back up all boards
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Toasts() {
   const t = useApp((s) => s.toast);
   if (!t) return null;
@@ -323,30 +369,52 @@ export function Toasts() {
 export function EmptyHint() {
   // Only on a fresh, empty board while the Select tool is on: once a student
   // picks the pen or any other tool, the tips get out of the way.
-  const show = useApp((s) => s.elements.length === 0 && !s.editingId && !s.hintDismissed && s.tool === 'select');
+  const show = useApp((s) => s.elements.length === 0 && !s.editingId && !s.hintDismissed && s.tool === 'select' && !s.dialog);
   useBindings();
+  const clickToType = useApp((s) => s.clickToType);
   if (!show) return null;
   const draw = numberKey('tool.draw') ?? keysFor('tool.draw');
+  // Phones and tablets have no keyboard shortcuts or right-click, so they get touch tips.
+  const touch = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
   return (
     <div className="g-hint" aria-hidden>
       <div className="g-hint-mark">
         <LogoMark size={40} />
       </div>
       <p className="g-hint-title">Welcome to Glypha</p>
-      <ol className="g-hint-steps">
-        <li>
-          <span className="g-hint-icon"><I.text /></span>
-          <span><b>Type:</b> click anywhere and start typing, or paste with <kbd>{MOD}+V</kbd></span>
-        </li>
-        <li>
-          <span className="g-hint-icon"><I.draw /></span>
-          <span><b>Write by hand:</b> pick the pen{draw && <> or press <kbd>{draw}</kbd></>}</span>
-        </li>
-        <li>
-          <span className="g-hint-icon"><I.select /></span>
-          <span><b>More:</b> right-click anything, or press <kbd>?</kbd> for shortcuts</span>
-        </li>
-      </ol>
+      {touch ? (
+        <ol className="g-hint-steps">
+          <li>
+            <span className="g-hint-icon"><I.text /></span>
+            <span><b>Type:</b> pick the <b>T</b> tool, then tap where the text should go</span>
+          </li>
+          <li>
+            <span className="g-hint-icon"><I.draw /></span>
+            <span><b>Write by hand:</b> pick the pen and write with your finger or stylus</span>
+          </li>
+          <li>
+            <span className="g-hint-icon"><I.hand /></span>
+            <span><b>Move around:</b> drag with two fingers, pinch to zoom</span>
+          </li>
+        </ol>
+      ) : (
+        <ol className="g-hint-steps">
+          <li>
+            <span className="g-hint-icon"><I.text /></span>
+            <span>
+              <b>Type:</b> {clickToType ? 'click anywhere and start typing' : 'double-click anywhere'}, or paste with <kbd>{MOD}+V</kbd>
+            </span>
+          </li>
+          <li>
+            <span className="g-hint-icon"><I.draw /></span>
+            <span><b>Write by hand:</b> pick the pen{draw && <> or press <kbd>{draw}</kbd></>}</span>
+          </li>
+          <li>
+            <span className="g-hint-icon"><I.select /></span>
+            <span><b>More:</b> right-click anything, or press <kbd>?</kbd> for shortcuts</span>
+          </li>
+        </ol>
+      )}
     </div>
   );
 }

@@ -111,3 +111,50 @@ export function snapHighlight(stroke: FreedrawElement, els: GlyphElement[], zoom
   }
   return bars.length ? bars : null;
 }
+
+/** A neat bar made by Smart Highlight: a straight, level, two-point highlight stroke. */
+function barEnds(el: GlyphElement): { x0: number; x1: number; y: number; thick: number } | null {
+  if (el.type !== 'draw' || !el.highlight) return null;
+  const pts = worldPoints(el);
+  if (pts.length !== 2 || Math.abs(pts[0].y - pts[1].y) > 0.5) return null;
+  return { x0: Math.min(pts[0].x, pts[1].x), x1: Math.max(pts[0].x, pts[1].x), y: pts[0].y, thick: el.strokeWidth };
+}
+
+/**
+ * Joins new bars with neat bars of the same colour already on the same line when
+ * only a word gap separates them, so highlighting "cell" and then "membrane" reads
+ * as one highlight over "cell membrane". Returns the bars to keep and the ids of
+ * existing bars they swallowed.
+ */
+export function joinBars(bars: FreedrawElement[], els: GlyphElement[]): { bars: FreedrawElement[]; absorbed: string[] } {
+  const absorbed = new Set<string>();
+  const out: FreedrawElement[] = [];
+  const own = new Set(bars.map((b) => b.id));
+  for (const bar of bars) {
+    let ends = barEnds(bar);
+    if (!ends) {
+      out.push(bar);
+      continue;
+    }
+    // Keep joining until nothing else touches: one join can bring the bar within reach of the next.
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const el of els) {
+        if (own.has(el.id) || absorbed.has(el.id) || el.type !== 'draw' || el.strokeColor !== bar.strokeColor) continue;
+        const o = barEnds(el);
+        if (!o) continue;
+        const sameLine = Math.abs(o.y - ends.y) < Math.min(o.thick, ends.thick) * 0.35 && Math.abs(o.thick - ends.thick) < Math.max(o.thick, ends.thick) * 0.3;
+        const gap = Math.max(o.x0 - ends.x1, ends.x0 - o.x1);
+        if (!sameLine || gap > Math.max(o.thick, ends.thick) * 1.6) continue;
+        absorbed.add(el.id);
+        ends = { x0: Math.min(ends.x0, o.x0), x1: Math.max(ends.x1, o.x1), y: (ends.y + o.y) / 2, thick: Math.max(ends.thick, o.thick) };
+        changed = true;
+      }
+    }
+    out.push(withWorldPoints({ ...bar, strokeWidth: ends.thick }, [
+      { x: ends.x0, y: ends.y },
+      { x: ends.x1, y: ends.y },
+    ]));
+  }
+  return { bars: out, absorbed: [...absorbed] };
+}

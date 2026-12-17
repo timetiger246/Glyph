@@ -55,7 +55,9 @@ export async function warmUpLocalRecognizer(): Promise<boolean> {
   setState({ smartWriteProgress: null });
   if (r.type === 'error') {
     console.error('Glypha Smart Write:', r.message);
-    toast('Smart Write couldn’t download its handwriting model. Check your connection and try again.', 5000);
+    // Turn the switch back off so it doesn't look on while nothing can be converted.
+    setState({ smartWrite: false });
+    toast('Smart Write couldn’t download its handwriting model (about 60 MB from huggingface.co). Check your connection, or ask whether your school network blocks that site, then turn it on again.', 7000);
   } else if (wasDownloading) toast('Smart Write is ready: write with the Draw tool and pause to convert.');
   return modelReady;
 }

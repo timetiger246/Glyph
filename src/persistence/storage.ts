@@ -10,6 +10,7 @@ const LEGACY_KEY = 'glyph:project:v1';
 const PREFS_KEY = 'glyph:prefs:v1';
 const INDEX_KEY = 'glyph:boards:v1';
 const boardKey = (id: string) => `glyph:board:${id}`;
+const BACKUP_KEY = 'glyph:backup:v1';
 
 // ---------------------------------------------------------------------------
 // Board list
@@ -21,6 +22,13 @@ export interface BoardInfo {
   /** Last edit, ms since epoch. */
   updated: number;
   count: number;
+  /** A live board: its invite code, and whether this browser started the session. */
+  room?: BoardRoom;
+}
+
+export interface BoardRoom {
+  code: string;
+  host: boolean;
 }
 
 interface BoardIndex {
@@ -45,6 +53,104 @@ export function getBoards(): BoardIndex {
   return index;
 }
 
+export function subscribeBoards(l: () => void): () => void {
+  boardListeners.add(l);
+  return () => boardListeners.delete(l);
+}
+
+// ---------------------------------------------------------------------------
+// Backups: boards live only in this browser, so students get a gentle nudge
+// to download a copy of all of them now and then.
+// ---------------------------------------------------------------------------
+
+interface BackupMeta {
+  /** When "Back up all boards" last ran. */
+  last?: number;
+  /** "Not now" hides the nudge until this time. */
+  snoozedUntil?: number;
+  /** When this browser first used Glypha (so a new student isn't nagged on day one). */
+  firstSeen: number;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+/** How long between backups before the nudge appears. */
+export const BACKUP_EVERY_DAYS = 7;
+/** Not worth nagging about a board with a couple of scribbles. */
+const BACKUP_MIN_OBJECTS = 15;
+
+function readBackupMeta(): BackupMeta {
+  try {
+    const m = JSON.parse(localStorage.getItem(BACKUP_KEY) ?? 'null');
+    if (m && typeof m.firstSeen === 'number') return m;
+  } catch {
+    /* fall through */
+  }
+  const fresh = { firstSeen: Date.now() };
+  writeBackupMeta(fresh);
+  return fresh;
+}
+
+function writeBackupMeta(m: BackupMeta) {
+  try {
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(m));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function markBackedUp(now = Date.now()) {
+  writeBackupMeta({ ...readBackupMeta(), last: now, snoozedUntil: undefined });
+}
+
+export function snoozeBackup(days = 3, now = Date.now()) {
+  writeBackupMeta({ ...readBackupMeta(), snoozedUntil: now + days * DAY });
+}
+
+/** True when there's enough work on this browser and no backup for a week. */
+export function backupDue(now = Date.now()): boolean {
+  const m = readBackupMeta();
+  if (m.snoozedUntil && now < m.snoozedUntil) return false;
+  const objects = index.boards.reduce((n, b) => n + b.count, 0);
+  if (objects < BACKUP_MIN_OBJECTS) return false;
+  return now - (m.last ?? m.firstSeen) > BACKUP_EVERY_DAYS * DAY;
+}
+
+/** Days since the last backup, or null if there never was one. */
+export function daysSinceBackup(now = Date.now()): number | null {
+  const m = readBackupMeta();
+  return m.last ? Math.floor((now - m.last) / DAY) : null;
+}
+
+export const BACKUP_TYPE = 'glypha-backup';
+
+/** Every board in this browser as one file (the current board is saved first). */
+export function allBoardsBackup(): string {
+  saveNow();
+  const boards: unknown[] = [];
+  for (const b of index.boards) {
+    const raw = localStorage.getItem(boardKey(b.id));
+    if (!raw) continue;
+    try {
+      boards.push(JSON.parse(raw));
+    } catch {
+      /* skip a damaged board rather than lose the rest */
+    }
+  }
+  return JSON.stringify({ type: BACKUP_TYPE, version: 1, saved: new Date().toISOString(), boards }, null, 2);
+}
+
+/** Marks a board as live (shared with a code) or, with undefined, as a private board again. */
+export function setBoardRoom(id: string, room: BoardRoom | undefined) {
+  setIndex({
+    ...index,
+    boards: index.boards.map((b) => {
+      if (b.id !== id) return b;
+      const { room: _old, ...rest } = b;
+      return room ? { ...rest, room } : rest;
+    }),
+  });
+}
+
 /** Re-renders when the board list changes. */
 export function useBoards(): BoardIndex {
   return useSyncExternalStore((l) => (boardListeners.add(l), () => boardListeners.delete(l)), getBoards);
@@ -58,7 +164,13 @@ function readIndex(): BoardIndex {
     if (raw && Array.isArray(raw.boards)) {
       const boards: BoardInfo[] = raw.boards
         .filter((b: BoardInfo) => b && typeof b.id === 'string')
-        .map((b: BoardInfo) => ({ id: b.id, title: String(b.title ?? 'Untitled'), updated: Number(b.updated) || 0, count: Number(b.count) || 0 }));
+        .map((b: BoardInfo) => ({
+          id: b.id,
+          title: String(b.title ?? 'Untitled'),
+          updated: Number(b.updated) || 0,
+          count: Number(b.count) || 0,
+          ...(b.room && typeof b.room.code === 'string' ? { room: { code: b.room.code, host: !!b.room.host } } : {}),
+        }));
       if (boards.length) return { current: boards.some((b) => b.id === raw.current) ? raw.current : boards[0].id, boards };
     }
   } catch {
@@ -83,7 +195,7 @@ function readIndex(): BoardIndex {
   return { current: id, boards: [{ id, title, updated: Date.now(), count }] };
 }
 
-function emptyBoardState(title = 'Untitled') {
+export function emptyBoardState(title = 'Untitled') {
   const s = getState();
   return {
     type: 'glyph',
@@ -121,12 +233,18 @@ export function switchBoard(id: string) {
   openBoard(id, project);
 }
 
-/** Creates a board (empty, or from an opened project file) and switches to it. */
-export function createBoard(project?: Project) {
+/** A starting name for a new board, like "Notes 17 Dec", so the list isn't a column of "Untitled". */
+export function datedBoardTitle(now = new Date()) {
+  return `Notes ${now.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+}
+
+/** Creates a board (empty, or from an opened project file), switches to it and returns its id. */
+export function createBoard(project?: Project, room?: BoardRoom): string {
   saveNow();
-  const p = project ?? emptyBoardState();
+  const p = project ?? emptyBoardState(datedBoardTitle());
   const id = newBoardId();
-  openBoard(id, p, [{ id, title: p.title, updated: Date.now(), count: p.elements.length }, ...index.boards]);
+  openBoard(id, p, [{ id, title: p.title, updated: Date.now(), count: p.elements.length, ...(room ? { room } : {}) }, ...index.boards]);
+  return id;
 }
 
 export function renameBoard(id: string, title: string) {
@@ -188,6 +306,7 @@ export function loadProjectIntoState(p: Project) {
     themeAnimation: s.themeAnimation,
     toolLocked: s.toolLocked,
     smartHighlight: s.smartHighlight,
+    clickToType: s.clickToType,
     highlightColor: s.highlightColor,
     highlightWidth: s.highlightWidth,
   });
@@ -206,7 +325,8 @@ export function restoreSession(): boolean {
       loadProjectIntoState(p);
     }
     const systemDark = matchMedia?.('(prefers-color-scheme: dark)').matches;
-    const themeSystem = !!prefs.themeSystem;
+    // New students follow their computer's light/dark setting; people who already chose keep their choice.
+    const themeSystem = 'themeSystem' in prefs ? !!prefs.themeSystem : true;
     setState({
       theme: themeSystem ? (systemDark ? 'dark' : 'light') : themePref,
       wheelZooms: prefs.wheelZooms ?? true,
@@ -215,7 +335,9 @@ export function restoreSession(): boolean {
       themeSystem,
       themeAnimation: ['auto', 'circle', 'fade', 'none'].includes(prefs.themeAnimation) ? prefs.themeAnimation : 'auto',
       toolLocked: !!prefs.toolLocked,
-      smartHighlight: !!prefs.smartHighlight,
+      // On by default: swiping roughly over words should just work.
+      smartHighlight: 'smartHighlight' in prefs ? !!prefs.smartHighlight : true,
+      clickToType: !!prefs.clickToType,
       ...(typeof prefs.highlightColor === 'string' ? { highlightColor: prefs.highlightColor } : {}),
       ...(typeof prefs.highlightWidth === 'number' && prefs.highlightWidth > 0 ? { highlightWidth: prefs.highlightWidth } : {}),
     });
@@ -251,7 +373,7 @@ export function saveNow() {
   }
 }
 
-const PREF_KEYS = ['theme', 'wheelZooms', 'hintDismissed', 'smartWrite', 'themeSystem', 'themeAnimation', 'toolLocked', 'highlightColor', 'highlightWidth', 'smartHighlight'] as const;
+const PREF_KEYS = ['theme', 'wheelZooms', 'hintDismissed', 'smartWrite', 'themeSystem', 'themeAnimation', 'toolLocked', 'highlightColor', 'highlightWidth', 'smartHighlight', 'clickToType'] as const;
 type Prefs = Pick<AppState, (typeof PREF_KEYS)[number]>;
 const pickPrefs = (s: AppState): Prefs => Object.fromEntries(PREF_KEYS.map((k) => [k, s[k]])) as Prefs;
 
