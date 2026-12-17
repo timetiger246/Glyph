@@ -10,6 +10,7 @@ import { applyThemeToDocument, setTheme } from './ui/theme';
 import { ContextMenu } from './ui/ContextMenu';
 import { TipLayer } from './ui/TipLayer';
 import { FractionEditor } from './ui/FractionEditor';
+import { FollowBanner } from './ui/Share';
 
 export function App() {
   const theme = useApp((s) => s.theme);
@@ -47,6 +48,7 @@ export function App() {
       <ContextMenu />
       <TipLayer />
       <FractionEditor />
+      <FollowBanner />
       <SmartWriteProgress />
       <Toasts />
       <Dialogs />

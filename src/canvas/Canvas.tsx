@@ -19,6 +19,7 @@ import { setPointerWorld } from './appClipboard';
 import { holdConversion, queueStroke } from './smartWrite';
 import { ElementView } from './ElementView';
 import { SelectionOverlay } from './SelectionOverlay';
+import { Presence } from '../collab/Presence';
 import { groupScale, moveElement, resizeElement, rotateElement, scaleElement, type Handle } from './transform';
 
 type Drag =
@@ -831,6 +832,7 @@ export function Canvas() {
       <Grid />
       <World size={size} />
       <SelectionOverlay />
+      <Presence />
     </div>
   );
 }

@@ -1306,6 +1306,165 @@ await test('many objects: panning stays responsive', async () => {
   console.log(`      (avg ${ms.toFixed(1)}ms per pan frame, ${rendered} nodes rendered)`);
 });
 
+// ---------------------------------------------------------------------------
+// Live collaboration (two browsers in one room through the dev server's relay)
+// ---------------------------------------------------------------------------
+
+/** A second person, in their own browser profile. */
+async function secondPerson(hash) {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: URL.slice(0, -1) });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`[B] ${e.message}`));
+  p.on('console', (m) => m.type() === 'error' && errors.push(`[B] ${m.text()}`));
+  await p.goto(URL + (hash ?? ''));
+  await p.waitForSelector('.g-canvas');
+  return { ctx, p };
+}
+
+async function startLive(pg) {
+  await pg.click('.g-share-btn');
+  await pg.click('.g-modal button:has-text("Start live session")');
+  await pg.waitForSelector('.g-share-status.connected', { timeout: 5000 });
+  return (await pg.textContent('.g-code')).trim();
+}
+
+async function drawRect(pg, x1, y1, x2, y2) {
+  await pg.click('.g-dock [data-tool=rectangle]');
+  await pg.mouse.move(x1, y1);
+  await pg.mouse.down();
+  await pg.mouse.move((x1 + x2) / 2, (y1 + y2) / 2, { steps: 4 });
+  await pg.mouse.move(x2, y2, { steps: 4 });
+  await pg.mouse.up();
+}
+
+await test('live: invite link joins, edits sync both ways, cursors show the tool', async () => {
+  // Host: some content, then go live.
+  await drawRect(page, 300, 300, 460, 400);
+  const code = await startLive(page);
+  assert(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code), `code looks right (${code})`);
+  const link = await page.inputValue('.g-modal input[aria-label="Invite link"]');
+  assert(link.endsWith(`#join=${code}`), `invite link (${link})`);
+  await page.click('.g-modal button[aria-label="Close"]');
+
+  // Guest opens the invite link and joins.
+  const { ctx, p: guest } = await secondPerson(link.slice(link.indexOf('#')));
+  try {
+    await guest.waitForSelector('.g-modal >> text=You’ve been invited');
+    await guest.fill('.g-modal input.g-input:not(.g-code-input)', 'Sam');
+    await guest.press('.g-modal input.g-input:not(.g-code-input)', 'Tab');
+    await guest.click('.g-modal button[type=submit]');
+    await guest.waitForFunction(() => window.__glyph.getState().elements.length === 1, null, { timeout: 5000 });
+    assert(!(await guest.isVisible('.g-modal')), 'dialog closes after joining');
+    eq((await guest.evaluate(() => window.__glyph.getState().title)), 'Untitled', 'board title comes along');
+
+    // The host sees the guest: a face in the top bar and a cursor with their tool.
+    await page.waitForSelector('.g-face', { timeout: 5000 });
+    await guest.click('.g-dock [data-tool=draw]');
+    await guest.mouse.move(500, 500);
+    await guest.mouse.move(520, 510, { steps: 3 });
+    await page.waitForSelector('.g-peer-cursor[data-peer="Sam"][data-tool="draw"]', { timeout: 5000 });
+
+    // Guest draws; host gets the stroke. Host draws; guest gets the shape.
+    await guest.mouse.down();
+    for (let i = 0; i < 12; i++) await guest.mouse.move(520 + i * 12, 510 + Math.sin(i) * 20);
+    await page.waitForFunction(() => window.__glyph.getState().elements.some((e) => e.type === 'draw'), null, { timeout: 5000 });
+    // While Sam is still drawing, the host already sees the stroke growing.
+    await guest.mouse.up();
+    await drawRect(page, 700, 200, 820, 300);
+    await guest.waitForFunction(() => window.__glyph.getState().elements.filter((e) => e.type === 'rectangle').length === 2, null, { timeout: 5000 });
+    await page.mouse.move(760, 330);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: join(out, 'live-host.png') });
+    await guest.screenshot({ path: join(out, 'live-guest.png') });
+
+    // Undo on the host only takes back the host's own rectangle, not Sam's ink.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press(`${MOD}+Z`);
+    await guest.waitForFunction(() => window.__glyph.getState().elements.filter((e) => e.type === 'rectangle').length === 1, null, { timeout: 5000 });
+    const hostEls = await elements();
+    assert(hostEls.some((e) => e.type === 'draw'), 'Sam’s stroke survives the host’s undo');
+
+    // Both boards are the same.
+    await page.waitForTimeout(300);
+    const a = (await elements()).map((e) => e.id);
+    const b = await guest.evaluate(() => window.__glyph.getState().elements.map((e) => e.id));
+    eq(b, a, 'same elements in the same order');
+
+    // Host ends the session: the guest keeps a private copy.
+    await page.click('.g-share-btn');
+    await page.click('.g-modal button:has-text("End session for everyone")');
+    await guest.waitForSelector('.g-share-btn:not(.live)', { timeout: 5000 });
+    const kept = await guest.evaluate(() => window.__glyph.getState().elements.length);
+    eq(kept, a.length, 'guest keeps the board');
+  } finally {
+    await ctx.close();
+  }
+});
+
+await test('live: a wrong code says so and opens nothing', async () => {
+  await page.click('.g-share-btn');
+  await page.fill('.g-modal .g-code-input', 'ZZZZ-ZZZZ');
+  await page.click('.g-modal button[type=submit]');
+  await page.waitForSelector('.g-share-error', { timeout: 5000 });
+  const msg = await page.textContent('.g-share-error');
+  assert(msg.includes('No live board uses ZZZZ-ZZZZ'), msg);
+  const boards = await page.evaluate(() => JSON.parse(localStorage.getItem('glyph:boards:v1')).boards.length);
+  eq(boards, 1, 'no board created');
+});
+
+await test('live: someone typing in a box keeps others out of it, refresh rejoins', async () => {
+  const code = await startLive(page);
+  await page.click('.g-modal button[aria-label="Close"]');
+  const { ctx, p: guest } = await secondPerson();
+  try {
+    await guest.click('.g-share-btn');
+    await guest.fill('.g-modal .g-code-input', code.toLowerCase());
+    await guest.click('.g-modal button[type=submit]');
+    await page.waitForSelector('.g-face', { timeout: 5000 });
+    // Host types a note.
+    await page.mouse.click(400, 400);
+    await page.keyboard.type('H2O notes');
+    await guest.waitForFunction(() => window.__glyph.getState().elements.some((e) => e.type === 'text' && JSON.stringify(e.doc).includes('H2O notes')), null, { timeout: 5000 });
+    await guest.waitForSelector('.g-peer-sel.typing', { timeout: 5000 });
+    // The guest can't start typing in the same box.
+    const box = await guest.evaluate(() => window.__glyph.getState().elements.find((e) => e.type === 'text').id);
+    await guest.evaluate((id) => {
+      const el = document.querySelector(`[data-id="${id}"]`) ?? document.querySelector('.g-text');
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: r.left + 5, clientY: r.top + 5 }));
+    }, box);
+    await guest.waitForTimeout(200);
+    eq(await guest.evaluate(() => window.__glyph.getState().editingId), null, 'guest is kept out of the box being typed in');
+    await page.keyboard.press('Escape');
+
+    // Follow: the guest clicks the host's face and their view tracks the host's.
+    await guest.click('.g-face');
+    await guest.waitForSelector('.g-follow-banner');
+    await page.evaluate(() => window.__glyph.setState({ viewport: { x: -2000, y: -1500, zoom: 2 } }));
+    await guest.waitForFunction(() => window.__glyph.getState().viewport.zoom === 2, null, { timeout: 5000 });
+    const centres = await Promise.all(
+      [page, guest].map((pg) =>
+        pg.evaluate(() => {
+          const v = window.__glyph.getState().viewport;
+          return [Math.round((innerWidth / 2 - v.x) / v.zoom), Math.round((innerHeight / 2 - v.y) / v.zoom)];
+        }),
+      ),
+    );
+    assert(Math.abs(centres[0][0] - centres[1][0]) <= 2 && Math.abs(centres[0][1] - centres[1][1]) <= 2, `same view centre (${centres})`);
+    await guest.keyboard.press('Escape');
+    await guest.waitForSelector('.g-follow-banner', { state: 'detached' });
+
+    // Guest refreshes: still on the live board, with everything.
+    await guest.reload();
+    await guest.waitForSelector('.g-share-btn.live', { timeout: 5000 });
+    await guest.waitForFunction(() => window.__glyph.getState().elements.some((e) => e.type === 'text'), null, { timeout: 5000 });
+    await page.waitForSelector('.g-face', { timeout: 5000 });
+  } finally {
+    await ctx.close();
+  }
+});
+
 await browser.close();
 server.kill();
 console.log(`\n${passed} passed, ${failures.length} failed`);
