@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createBoard, deleteBoard, renameBoard, switchBoard, useBoards, type BoardInfo } from '../persistence/storage';
 import { setState, useApp } from '../core/store';
 import { I } from './icons';
+import { exportAllBoards } from '../persistence/files';
 
 function ago(ms: number) {
   const s = Math.max(0, (Date.now() - ms) / 1000);
@@ -132,7 +133,12 @@ export function BoardsMenu() {
         ))}
         {!list.length && <p className="g-muted g-boards-empty">No board matches “{query}”.</p>}
       </div>
-      <p className="g-boards-foot">Saved in this browser. Use Save project file to back one up.</p>
+      <p className="g-boards-foot">
+        Saved in this browser only.{' '}
+        <button className="g-link" onClick={exportAllBoards}>
+          Back up all boards
+        </button>
+      </p>
     </div>
   );
 }

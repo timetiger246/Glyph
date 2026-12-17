@@ -19,6 +19,11 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
   (window as unknown as { __glyph: unknown }).__glyph = { getState, setState };
 }
 
+// Installable and usable offline once built (not during development, where it would serve stale code).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

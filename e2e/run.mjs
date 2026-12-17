@@ -1285,6 +1285,43 @@ await test('export project JSON and import it back without losing formatting', a
   eq(show((await elements())[0].doc), SULFATE, 'imported');
 });
 
+await test('backup: after a week of work a reminder offers to back up every board, and the file restores them all', async () => {
+  // Two boards with real work on them.
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('Biology');
+  await page.keyboard.press('Escape');
+  await page.fill('.g-title', 'Bio');
+  await page.keyboard.press('Enter');
+  for (let i = 0; i < 24; i++) await drawRect(page, 80 + (i % 12) * 55, 450 + Math.floor(i / 12) * 60, 115 + (i % 12) * 55, 490 + Math.floor(i / 12) * 60);
+  await page.keyboard.press('Alt+N');
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('Chemistry');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  eq(await page.locator('.g-backup').count(), 0, 'no reminder for a brand-new student');
+  // Pretend Glypha was first used 10 days ago.
+  await page.evaluate(() => localStorage.setItem('glyph:backup:v1', JSON.stringify({ firstSeen: Date.now() - 10 * 864e5 })));
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  await page.waitForSelector('.g-backup', { timeout: 5000 });
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('.g-backup button:has-text("Back up all boards")')]);
+  eq(await page.locator('.g-backup').count(), 0, 'reminder goes away');
+  const path = await download.path();
+  const json = JSON.parse(await (await import('node:fs/promises')).readFile(path, 'utf8'));
+  eq(json.type, 'glypha-backup', 'backup format');
+  eq(json.boards.map((b) => b.title).sort(), ['Bio', (await state()).title].sort(), 'both boards in the file');
+  await page.reload();
+  await page.waitForSelector('.g-canvas');
+  await page.waitForTimeout(400);
+  eq(await page.locator('.g-backup').count(), 0, 'no reminder right after backing up');
+  // Restore: both boards come back as new boards.
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press(`${MOD}+O`)]);
+  await chooser.setFiles(path);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('glyph:boards:v1')).boards.length === 4, null, { timeout: 5000 });
+  const titles = await page.evaluate(() => JSON.parse(localStorage.getItem('glyph:boards:v1')).boards.map((b) => b.title));
+  eq(titles.filter((t) => t === 'Bio').length, 2, 'Bio restored alongside the original');
+});
+
 await test('PNG export renders text and shapes', async () => {
   await setClipboard(GOOGLE_DOCS, 'x');
   await page.keyboard.press(`${MOD}+V`);

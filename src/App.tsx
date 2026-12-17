@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Canvas } from './canvas/Canvas';
 import { getState, useApp } from './core/store';
-import { EmptyHint, HistoryControls, SmartWriteProgress, Toasts, ToolDock, TopBar, ZoomControls } from './ui/Chrome';
+import { BackupNudge, EmptyHint, HistoryControls, SmartWriteProgress, Toasts, ToolDock, TopBar, ZoomControls } from './ui/Chrome';
 import { Dialogs } from './ui/Dialogs';
 import { PropertiesPanel } from './ui/PropertiesPanel';
 import { TextToolbar } from './ui/TextToolbar';
@@ -50,6 +50,7 @@ export function App() {
       <FractionEditor />
       <FollowBanner />
       <SmartWriteProgress />
+      <BackupNudge />
       <Toasts />
       <Dialogs />
     </div>

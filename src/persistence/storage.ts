@@ -10,6 +10,7 @@ const LEGACY_KEY = 'glyph:project:v1';
 const PREFS_KEY = 'glyph:prefs:v1';
 const INDEX_KEY = 'glyph:boards:v1';
 const boardKey = (id: string) => `glyph:board:${id}`;
+const BACKUP_KEY = 'glyph:backup:v1';
 
 // ---------------------------------------------------------------------------
 // Board list
@@ -55,6 +56,87 @@ export function getBoards(): BoardIndex {
 export function subscribeBoards(l: () => void): () => void {
   boardListeners.add(l);
   return () => boardListeners.delete(l);
+}
+
+// ---------------------------------------------------------------------------
+// Backups: boards live only in this browser, so students get a gentle nudge
+// to download a copy of all of them now and then.
+// ---------------------------------------------------------------------------
+
+interface BackupMeta {
+  /** When "Back up all boards" last ran. */
+  last?: number;
+  /** "Not now" hides the nudge until this time. */
+  snoozedUntil?: number;
+  /** When this browser first used Glypha (so a new student isn't nagged on day one). */
+  firstSeen: number;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+/** How long between backups before the nudge appears. */
+export const BACKUP_EVERY_DAYS = 7;
+/** Not worth nagging about a board with a couple of scribbles. */
+const BACKUP_MIN_OBJECTS = 15;
+
+function readBackupMeta(): BackupMeta {
+  try {
+    const m = JSON.parse(localStorage.getItem(BACKUP_KEY) ?? 'null');
+    if (m && typeof m.firstSeen === 'number') return m;
+  } catch {
+    /* fall through */
+  }
+  const fresh = { firstSeen: Date.now() };
+  writeBackupMeta(fresh);
+  return fresh;
+}
+
+function writeBackupMeta(m: BackupMeta) {
+  try {
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(m));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function markBackedUp(now = Date.now()) {
+  writeBackupMeta({ ...readBackupMeta(), last: now, snoozedUntil: undefined });
+}
+
+export function snoozeBackup(days = 3, now = Date.now()) {
+  writeBackupMeta({ ...readBackupMeta(), snoozedUntil: now + days * DAY });
+}
+
+/** True when there's enough work on this browser and no backup for a week. */
+export function backupDue(now = Date.now()): boolean {
+  const m = readBackupMeta();
+  if (m.snoozedUntil && now < m.snoozedUntil) return false;
+  const objects = index.boards.reduce((n, b) => n + b.count, 0);
+  if (objects < BACKUP_MIN_OBJECTS) return false;
+  return now - (m.last ?? m.firstSeen) > BACKUP_EVERY_DAYS * DAY;
+}
+
+/** Days since the last backup, or null if there never was one. */
+export function daysSinceBackup(now = Date.now()): number | null {
+  const m = readBackupMeta();
+  return m.last ? Math.floor((now - m.last) / DAY) : null;
+}
+
+export const BACKUP_TYPE = 'glypha-backup';
+
+/** Every board in this browser as one file (the current board is saved first). */
+export function allBoardsBackup(): string {
+  saveNow();
+  const boards: unknown[] = [];
+  for (const b of index.boards) {
+    const raw = localStorage.getItem(boardKey(b.id));
+    if (!raw) continue;
+    try {
+      boards.push(JSON.parse(raw));
+    } catch {
+      /* skip a damaged board rather than lose the rest */
+    }
+  }
+  return JSON.stringify({ type: BACKUP_TYPE, version: 1, saved: new Date().toISOString(), boards }, null, 2);
 }
 
 /** Marks a board as live (shared with a code) or, with undefined, as a private board again. */

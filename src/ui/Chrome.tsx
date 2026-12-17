@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { resetView, resetZoom, setTool, unlockAll, zoomBy, zoomToFit } from '../core/actions';
 import { canRedo, canUndo, redo, setState, undo, useApp } from '../core/store';
 import type { Tool, Paper } from '../core/types';
-import { exportProjectFile, openProjectPicker } from '../persistence/files';
-import { createBoard, useBoards } from '../persistence/storage';
+import { exportAllBoards, exportProjectFile, openProjectPicker } from '../persistence/files';
+import { backupDue, createBoard, daysSinceBackup, snoozeBackup, useBoards } from '../persistence/storage';
 import { BoardsMenu } from './Boards';
 import { I } from './icons';
 import { LogoMark } from './Logo';
@@ -192,6 +192,7 @@ function MainMenu({ onClose }: { onClose: () => void }) {
       {item(<I.boards />, 'All boards…', () => setState({ boardsOpen: true }), keysFor('file.boards'))}
       {item(<I.upload />, 'Open project…', openProjectPicker, `${MOD}+O`)}
       {item(<I.download />, 'Save project file', exportProjectFile, `${MOD}+S`)}
+      {item(<I.download />, 'Back up all boards', exportAllBoards)}
       {item(<I.image />, 'Export PNG or PDF…', () => setState({ dialog: 'export' }), `${MOD}+⇧+E`)}
       {item(<I.people />, 'Share or join a live board…', () => setState({ dialog: 'share' }))}
       <div className="g-menu-sep" />
@@ -314,6 +315,46 @@ export function ZoomControls() {
 // ---------------------------------------------------------------------------
 // Toast & hints
 // ---------------------------------------------------------------------------
+
+/**
+ * Boards only live in this browser: clearing browsing data or switching computers
+ * loses them. After a week of real work without a backup, offer one, quietly.
+ */
+export function BackupNudge() {
+  const boards = useBoards().boards;
+  const busy = useApp((s) => !!s.dialog || !!s.editingId);
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    const check = () => setDue(backupDue());
+    check();
+    const t = setInterval(check, 30 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [boards.length]);
+  if (!due || busy) return null;
+  const days = daysSinceBackup();
+  return (
+    <div className="g-ui g-backup" role="status">
+      <div className="g-backup-text">
+        <I.download />
+        <span>
+          <b>Keep your notes safe</b>
+          <br />
+          {days === null
+            ? 'Your boards are only saved in this browser. Download a backup in case it gets cleared.'
+            : `Your last backup was ${days} days ago. Boards are only saved in this browser.`}
+        </span>
+      </div>
+      <div className="g-backup-actions">
+        <button className="g-secondary sm" onClick={() => { snoozeBackup(3); setDue(false); }}>
+          Not now
+        </button>
+        <button className="g-primary sm" onClick={() => { exportAllBoards(); setDue(false); }}>
+          Back up all boards
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function Toasts() {
   const t = useApp((s) => s.toast);

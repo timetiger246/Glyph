@@ -2232,3 +2232,34 @@ kbd {
     max-width: 24vw;
   }
 }
+
+/* Backup reminder (bottom centre, above the tool dock on small screens) */
+.g-backup {
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(380px, calc(100vw - 32px));
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  z-index: 30;
+  animation: g-in 0.16s ease-out;
+}
+.g-backup-text { display: flex; gap: 10px; font-size: 13px; line-height: 1.45; }
+.g-backup-text svg { flex: none; margin-top: 2px; color: var(--accent); }
+.g-backup-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 860px) { .g-backup { bottom: 132px; } }
+.g-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
