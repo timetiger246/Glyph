@@ -2,7 +2,8 @@
  * Live collaboration UI: the Share button and the faces of everyone on the
  * board (top right), the share/join dialog, and the "following" banner.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { encode } from 'uqr';
 import { joinWithCode, setMyColor, setMyName, startSharing, stopSharing, toggleFollow } from '../collab/session';
 import { formatCode, inviteLink, normalizeCode } from '../collab/protocol';
 import { PEER_COLORS, setCollab, useCollab, type Peer } from '../collab/state';
@@ -158,13 +159,62 @@ function PersonRow({ p, following }: { p: Peer; following: boolean }) {
   );
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+/**
+ * The invite link people (and your own phone) can actually open. On a deployed
+ * site that's just the page's address. When Glypha runs on this computer
+ * (localhost), a phone can't open "localhost", so we ask the server for this
+ * computer's Wi-Fi address and use that instead.
+ */
+function useReachableLink(code: string) {
+  const local = LOCAL_HOSTS.has(location.hostname);
+  const [lan, setLan] = useState<{ addresses: string[]; port: number; exposed: boolean } | null>(null);
+  useEffect(() => {
+    if (!local) return;
+    let alive = true;
+    fetch('/__glypha/lan')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => alive && setLan(j))
+      .catch(() => alive && setLan(null));
+    return () => {
+      alive = false;
+    };
+  }, [local]);
+  const plain = inviteLink(code);
+  if (!local) return { link: plain, phoneReady: true, needsHost: false, noWifi: false };
+  if (lan?.exposed && lan.addresses.length) {
+    const url = new URL(plain);
+    url.hostname = lan.addresses[0];
+    if (lan.port) url.port = String(lan.port);
+    return { link: url.toString(), phoneReady: true, needsHost: false, noWifi: false };
+  }
+  return { link: plain, phoneReady: false, needsHost: !!lan && !lan.exposed, noWifi: !!lan && lan.exposed && !lan.addresses.length };
+}
+
+/** A QR code for a link, drawn as one SVG path (no images, nothing fetched). */
+export function QrCode({ text, size = 148 }: { text: string; size?: number }) {
+  const path = useMemo(() => {
+    const qr = encode(text, { border: 2, ecc: 'M' });
+    let d = '';
+    qr.data.forEach((row, y) => row.forEach((on, x) => on && (d += `M${x} ${y}h1v1h-1z`)));
+    return { d, n: qr.size };
+  }, [text]);
+  return (
+    <svg className="g-qr" width={size} height={size} viewBox={`0 0 ${path.n} ${path.n}`} shapeRendering="crispEdges" role="img" aria-label="QR code for the invite link">
+      <rect width={path.n} height={path.n} fill="#fff" />
+      <path d={path.d} fill="#000" />
+    </svg>
+  );
+}
+
 function LivePanel() {
   const code = useCollab((s) => s.code)!;
   const host = useCollab((s) => s.host);
   const status = useCollab((s) => s.status);
   const peers = useCollab((s) => s.peers);
   const following = useCollab((s) => s.following);
-  const link = inviteLink(code);
+  const { link, phoneReady, needsHost, noWifi } = useReachableLink(code);
   return (
     <div className="g-share">
       <div className={`g-share-status ${status}`}>
@@ -194,6 +244,26 @@ function LivePanel() {
           </button>
         </div>
       </div>
+      {phoneReady ? (
+        <div className="g-share-qr">
+          <QrCode text={link} />
+          <p className="g-muted">
+            <b>Open on your phone:</b> point the camera at this code.
+            {LOCAL_HOSTS.has(location.hostname) && ' Your phone needs to be on the same Wi-Fi as this computer.'}
+          </p>
+        </div>
+      ) : noWifi ? (
+        <p className="g-muted g-share-note g-share-phone-tip">
+          <b>Want to open this on your phone?</b> This computer doesn’t seem to be on a Wi-Fi or home network, so a phone can’t reach it.
+        </p>
+      ) : (
+        needsHost && (
+          <p className="g-muted g-share-note g-share-phone-tip">
+            <b>Want to open this on your phone?</b> Glypha is only running for this computer right now. Stop it and start it with{' '}
+            <code>npm run dev:phone</code>, then open Share again for a QR code (phone and computer on the same Wi-Fi).
+          </p>
+        )
+      )}
       <p className="g-muted g-share-note">Anyone with the code or link can see and edit this board while it’s live.</p>
       {peers.length > 0 && (
         <div className="g-field">

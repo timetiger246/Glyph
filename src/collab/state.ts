@@ -17,8 +17,10 @@ export interface Peer {
   cursor: Point | null;
   selection: string[];
   editing: string | null;
-  /** Centre of their screen in world coordinates, and their zoom (for Follow). */
-  view: { x: number; y: number; zoom: number } | null;
+  /** What they can see (for Follow): centre and zoom, plus the visible width and height in board units (newer clients). */
+  view: { x: number; y: number; zoom: number; w?: number; h?: number } | null;
+  /** clientId of the person they are following, if any. */
+  follows: number | null;
 }
 
 export interface Me {

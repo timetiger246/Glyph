@@ -330,6 +330,7 @@ export function EmptyHint() {
   // picks the pen or any other tool, the tips get out of the way.
   const show = useApp((s) => s.elements.length === 0 && !s.editingId && !s.hintDismissed && s.tool === 'select' && !s.dialog);
   useBindings();
+  const clickToType = useApp((s) => s.clickToType);
   if (!show) return null;
   const draw = numberKey('tool.draw') ?? keysFor('tool.draw');
   // Phones and tablets have no keyboard shortcuts or right-click, so they get touch tips.
@@ -359,7 +360,9 @@ export function EmptyHint() {
         <ol className="g-hint-steps">
           <li>
             <span className="g-hint-icon"><I.text /></span>
-            <span><b>Type:</b> click anywhere and start typing, or paste with <kbd>{MOD}+V</kbd></span>
+            <span>
+              <b>Type:</b> {clickToType ? 'click anywhere and start typing' : 'double-click anywhere'}, or paste with <kbd>{MOD}+V</kbd>
+            </span>
           </li>
           <li>
             <span className="g-hint-icon"><I.draw /></span>

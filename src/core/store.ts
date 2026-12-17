@@ -33,6 +33,8 @@ export interface AppState {
   toolLocked: boolean;
   /** Highlighter strokes over text snap to neat bars on the words. */
   smartHighlight: boolean;
+  /** Select tool: a click on empty board puts a caret there so typing starts a text box. Off by default. */
+  clickToType: boolean;
   viewport: Viewport;
   style: StyleDefaults;
   theme: Theme;
@@ -80,6 +82,7 @@ export const initialState: AppState = {
   tool: 'select',
   toolLocked: false,
   smartHighlight: true,
+  clickToType: false,
   viewport: { x: 0, y: 0, zoom: 1 },
   style: DEFAULT_STYLE,
   theme: 'light',

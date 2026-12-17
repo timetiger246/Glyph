@@ -10,14 +10,14 @@
  * leaving (or the host ending the session) leaves everyone with a copy.
  */
 import type * as Y from 'yjs';
-import { animateViewport, setViewport, stopViewportAnimation, viewportSize, zoomToFit } from '../core/actions';
+import { animateViewport, clampZoom, setViewport, stopViewportAnimation, viewportSize, zoomToFit } from '../core/actions';
 import { applyExternalElements, changedIds, getState, setState, subscribe, toast } from '../core/store';
 import type { GlyphElement, Paper, Tool } from '../core/types';
 import { createBoard, emptyBoardState, getBoards, setBoardRoom, subscribeBoards, switchBoard } from '../persistence/storage';
 import type { ElementBinding, Entry } from './binding';
 import type { CollabProvider } from './provider';
 import { CLOSE_FULL, CLOSE_NOT_FOUND, collabUrl, formatCode, makeCode, normalizeCode } from './protocol';
-import { getCollab, PEER_COLORS, setCollab, validColor, type Peer } from './state';
+import { getCollab, PEER_COLORS, setCollab, subscribeCollab, validColor, type Peer } from './state';
 
 const TOOLS: Tool[] = ['select', 'hand', 'text', 'rectangle', 'ellipse', 'arrow', 'line', 'draw', 'highlighter', 'eraser'];
 const PAPERS: Paper[] = ['dots', 'lined', 'graph', 'cornell'];
@@ -262,7 +262,10 @@ function presence(): Record<string, unknown> {
     cursor,
     sel: s.selectedIds.slice(0, 500),
     editing: s.editingId,
-    view: { x: round((w / 2 - v.x) / v.zoom), y: round((h / 2 - v.y) / v.zoom), zoom: Math.round(v.zoom * 1000) / 1000 },
+    follows: getCollab().following,
+    // Centre, zoom, and how much of the board is visible (w, h in board units), so a
+    // follower on a different-sized screen (a phone following a laptop) sees the same area.
+    view: { x: round((w / 2 - v.x) / v.zoom), y: round((h / 2 - v.y) / v.zoom), zoom: Math.round(v.zoom * 1000) / 1000, w: round(w / v.zoom), h: round(h / v.zoom) },
   };
 }
 
@@ -314,7 +317,11 @@ function updatePeers(l: Live) {
       cursor: c && num(c.x) && num(c.y) ? { x: c.x, y: c.y } : null,
       selection: Array.isArray(r.sel) ? r.sel.filter((x): x is string => typeof x === 'string').slice(0, 500) : [],
       editing: typeof r.editing === 'string' ? r.editing : null,
-      view: v && num(v.x) && num(v.y) && num(v.zoom) && v.zoom > 0 ? { x: v.x, y: v.y, zoom: v.zoom } : null,
+      view:
+        v && num(v.x) && num(v.y) && num(v.zoom) && v.zoom > 0
+          ? { x: v.x, y: v.y, zoom: v.zoom, ...(num(v.w) && num(v.h) && v.w > 0 && v.h > 0 ? { w: v.w, h: v.h } : {}) }
+          : null,
+      follows: num(r.follows) ? r.follows : null,
     });
   });
   peers.sort((a, b) => a.clientId - b.clientId);
@@ -324,15 +331,31 @@ function updatePeers(l: Live) {
     setCollab({ peers, following: null });
     return;
   }
+  // Two people following each other would chase each other's view (and, on different
+  // screen sizes, zoom out forever). The one who joined later lets go.
+  if (followed && followed.follows === mine && mine > followed.clientId) {
+    setCollab({ peers, following: null });
+    toast(`You and ${followed.name} were following each other, so you stopped following.`);
+    return;
+  }
   setCollab({ peers });
   if (followed?.view) {
     stopViewportAnimation();
-    const { w, h } = viewportSize();
-    const z = followed.view.zoom;
-    const next = { zoom: z, x: w / 2 - followed.view.x * z, y: h / 2 - followed.view.y * z };
+    const next = viewportFor(followed.view);
     const cur = getState().viewport;
     if (Math.abs(cur.x - next.x) > 0.5 || Math.abs(cur.y - next.y) > 0.5 || cur.zoom !== next.zoom) setViewport(next);
   }
+}
+
+/**
+ * Our viewport for showing someone else's view: same centre, and zoomed so the
+ * whole area they can see fits on our screen (older clients only send their zoom).
+ */
+function viewportFor(view: NonNullable<Peer['view']>) {
+  const { w, h } = viewportSize();
+  const z = view.w && view.h ? Math.min(w / view.w, h / view.h) : view.zoom;
+  const zoom = clampZoom(Math.round(z * 1000) / 1000);
+  return { zoom, x: w / 2 - view.x * zoom, y: h / 2 - view.y * zoom };
 }
 
 /** Starts following someone's view, or stops if already following them. */
@@ -341,12 +364,9 @@ export function toggleFollow(clientId: number) {
   if (following === clientId) return setCollab({ following: null });
   const p = peers.find((x) => x.clientId === clientId);
   if (!p) return;
+  if (live && p.follows === live.provider.doc.clientID) return toast(`${p.name} is following you, so you can’t follow them back.`);
   setCollab({ following: clientId });
-  if (p.view) {
-    const { w, h } = viewportSize();
-    const z = p.view.zoom;
-    animateViewport({ zoom: z, x: w / 2 - p.view.x * z, y: h / 2 - p.view.y * z });
-  }
+  if (p.view) animateViewport(viewportFor(p.view));
   toast(`Following ${p.name}. Scroll, drag or press Esc to stop.`);
 }
 
@@ -486,6 +506,14 @@ export function startCollab(): () => void {
   if (started) return () => {};
   started = true;
   const unsubBoards = subscribeBoards(reconcile);
+  // Tell others who we follow, so two people never end up following each other.
+  let lastFollowing = getCollab().following;
+  const unsubFollow = subscribeCollab(() => {
+    const f = getCollab().following;
+    if (f === lastFollowing) return;
+    lastFollowing = f;
+    publishPresence(true);
+  });
   reconcile();
   readInviteLink();
 
@@ -520,6 +548,7 @@ export function startCollab(): () => void {
   return () => {
     started = false;
     unsubBoards();
+    unsubFollow();
     stopLive();
     window.removeEventListener('pointermove', onMove);
     document.removeEventListener('pointerout', onOut);

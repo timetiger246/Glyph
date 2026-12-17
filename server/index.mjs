@@ -10,6 +10,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachCollab } from './collab.mjs';
+import { handleLan } from './lan.mjs';
 
 const root = fileURLToPath(new URL('../dist/', import.meta.url));
 const port = Number(process.env.PORT) || 8080;
@@ -43,6 +44,7 @@ function resolvePath(urlPath) {
 }
 
 const server = createServer(async (req, res) => {
+  if (handleLan(req, res, () => ({ port, exposed: true }))) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405).end();
     return;

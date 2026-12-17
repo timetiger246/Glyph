@@ -375,6 +375,9 @@ export function SettingsDialog() {
         <Setting title="Keep tool active after drawing" hint="Otherwise Glypha switches back to Select after each shape.">
           <Toggle label="Keep tool active" checked={s.toolLocked} onChange={(v) => setState({ toolLocked: v })} />
         </Setting>
+        <Setting title="Click to type" hint="With the Select tool, click an empty spot and start typing to add text there. When off, double-click or use the Text tool.">
+          <Toggle label="Click to type" checked={s.clickToType} onChange={(v) => setState({ clickToType: v })} />
+        </Setting>
 
         <h3>Highlighter</h3>
         <Setting title="Smart Highlight" hint="Swipe roughly over typed words and Glypha turns it into a neat highlight that covers exactly those words.">
@@ -392,7 +395,7 @@ export function SettingsDialog() {
             Edit shortcuts…
           </button>
         </Setting>
-        <Setting title="Welcome hint" hint="Show the “Click anywhere and start typing” hint again on an empty board.">
+        <Setting title="Welcome hint" hint="Show the welcome tips again on an empty board.">
           <button className="g-secondary" disabled={!s.hintDismissed} onClick={() => setState({ hintDismissed: false })}>
             Show again
           </button>

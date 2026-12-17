@@ -5,7 +5,7 @@ import {
   endEditing,
 } from '../core/actions';
 import { createFreedraw, createLinear, createShape, isLinear, withWorldPoints, worldPoints, freshGroups, withGroups } from '../core/elements';
-import { snapHighlight } from './smartHighlight';
+import { joinBars, snapHighlight } from './smartHighlight';
 import { fractionAtPoint, openFraction } from '../ui/FractionEditor';
 import { boxContains, boxesIntersect, commonBounds, elementBounds, hitTest, screenToWorld, snapAngle, center, type Box } from '../core/geometry';
 import { simplify } from '../core/shapes';
@@ -586,10 +586,11 @@ export function Canvas() {
       const s = getState();
       switch (d.kind) {
         case 'click-empty': {
-          // A plain click on empty canvas: remember where, so typing starts a text box there.
+          // A plain click on empty canvas just clears the selection. With "Click to type" on in
+          // Settings, it also remembers where, so typing starts a text box there.
           if (!moved && !d.additive) {
             const onLocked = hitElement(d.origin, getState().viewport.zoom, getState().elements, true)?.locked;
-            setState({ caret: onLocked ? null : d.origin, selectedIds: [] });
+            setState({ caret: onLocked || !getState().clickToType ? null : d.origin, selectedIds: [] });
           }
           break;
         }
@@ -625,7 +626,17 @@ export function Canvas() {
             const done = next.find((el) => el.id === d.id);
             if (done?.type !== 'draw' || !done.highlight) return next;
             // Smart Highlight swaps the swipe for neat bars over the words it touched.
-            const bars = (getState().smartHighlight && snapHighlight(done, next, zoom)) || [done];
+            const snapped = getState().smartHighlight && snapHighlight(done, next, zoom);
+            let bars = snapped || [done];
+            if (snapped) {
+              // Bars that land a word gap away from an earlier bar on the same line join it into one.
+              const joined = joinBars(snapped, next);
+              bars = joined.bars;
+              if (joined.absorbed.length) {
+                const gone = new Set(joined.absorbed);
+                next = next.filter((el) => !gone.has(el.id));
+              }
+            }
             const at = next.indexOf(done);
             next = [...next.slice(0, at), ...bars, ...next.slice(at + 1)];
             for (const bar of bars) next = behindText(next, bar);

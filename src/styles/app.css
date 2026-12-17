@@ -2192,3 +2192,43 @@ kbd {
 .g-share-start .g-primary {
   flex: none;
 }
+
+/* Share dialog: QR code for opening the board on a phone */
+.g-share-qr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.g-share-qr p { margin: 0; line-height: 1.45; }
+.g-qr {
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+.g-share-phone-tip code {
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--hover);
+}
+
+/* Phones: the two top bars overlapped, hiding the faces you tap to Follow.
+   Theme and shortcuts live in the ☰ menu anyway, so they step aside here. */
+@media (max-width: 560px) {
+  .g-topbar.right .g-theme-switch,
+  .g-topbar.right .g-sep,
+  .g-topbar.right > .g-btn[aria-label="Keyboard shortcuts"],
+  .g-topbar.left .g-brand {
+    display: none;
+  }
+  .g-topbar.left {
+    left: 8px;
+  }
+  .g-topbar.right {
+    right: 8px;
+  }
+  .g-title {
+    max-width: 24vw;
+  }
+}
