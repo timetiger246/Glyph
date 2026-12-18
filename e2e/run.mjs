@@ -1544,8 +1544,22 @@ await test('live: a phone can follow a laptop, the invite has a QR code, and two
         const r = document.querySelector('.g-canvas').getBoundingClientRect();
         return { l: -v.x / v.zoom, t: -v.y / v.zoom, r: (r.width - v.x) / v.zoom, b: (r.height - v.y) / v.zoom };
       });
-    await phone.waitForFunction(() => window.__glyph.getState().viewport.zoom < 1.2, null, { timeout: 5000 });
-    const [a, b] = [await seen(page), await seen(phone)];
+    // Wait for the phone to show the laptop's new view. (Waiting on the zoom alone raced: right
+    // after Follow starts, the phone is already zoomed out to fit the laptop's previous view.)
+    const a = await seen(page);
+    await phone
+      .waitForFunction(
+        (a) => {
+          const v = window.__glyph.getState().viewport;
+          const r = document.querySelector('.g-canvas').getBoundingClientRect();
+          const b = { l: -v.x / v.zoom, t: -v.y / v.zoom, r: (r.width - v.x) / v.zoom, b: (r.height - v.y) / v.zoom };
+          return b.l <= a.l + 2 && b.r >= a.r - 2 && b.t <= a.t + 2 && b.b >= a.b - 2 && v.zoom < 1.2;
+        },
+        a,
+        { timeout: 5000 },
+      )
+      .catch(() => {});
+    const b = await seen(phone);
     assert(b.l <= a.l + 2 && b.r >= a.r - 2 && b.t <= a.t + 2 && b.b >= a.b - 2, `the phone sees everything the laptop sees (${JSON.stringify(a)} vs ${JSON.stringify(b)})`);
     // The laptop can't follow the phone back while the phone follows it.
     await page.click('.g-face');
