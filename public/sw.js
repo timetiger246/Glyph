@@ -8,8 +8,8 @@
  * - /assets/* (hashed, never change): cache first.
  * - Live collaboration and the Wi-Fi address route always go to the network.
  */
-const CACHE = 'glypha-v1';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
+const CACHE = 'glypha-v2';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/about.html', '/privacy.html', '/pages.css'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

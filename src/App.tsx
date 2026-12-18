@@ -34,7 +34,7 @@ export function App() {
     applyThemeToDocument(theme);
   }, [theme]);
   return (
-    <div className="g-app">
+    <main className="g-app" aria-label="Glypha board">
       <Canvas />
       <EmptyHint />
       <TopBar />
@@ -53,6 +53,6 @@ export function App() {
       <BackupNudge />
       <Toasts />
       <Dialogs />
-    </div>
+    </main>
   );
 }

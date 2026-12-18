@@ -132,6 +132,20 @@ const server = createServer(async (req, res) => {
     } catch {
       /* not found */
     }
+    if (!isFile && !extname(url.pathname)) {
+      // Clean addresses for the static pages: /privacy serves privacy.html.
+      const page = resolvePath(`${url.pathname.replace(/\/+$/, '')}.html`);
+      if (page && page !== join(root, '.html')) {
+        try {
+          if ((await stat(page)).isFile()) {
+            file = page;
+            isFile = true;
+          }
+        } catch {
+          /* no such page */
+        }
+      }
+    }
     if (!isFile) {
       // A missing script or image must be a real 404: answering with the app's
       // page would get cached as that file (by the browser and the offline app).
