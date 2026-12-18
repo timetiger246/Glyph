@@ -9,34 +9,37 @@
     "dev:phone": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "start": "node server/index.mjs",
+    "start": "node --env-file-if-exists=.env server/index.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node e2e/run.mjs"
   },
   "dependencies": {
-    "@fontsource/patrick-hand": "^5.3.1",
-    "@huggingface/transformers": "^4.3.2",
     "lib0": "^0.2.121",
-    "perfect-freehand": "^1.2.3",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "uqr": "^0.1.3",
     "ws": "^8.23.2",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.33"
   },
   "devDependencies": {
+    "@fontsource/patrick-hand": "^5.3.1",
+    "@huggingface/transformers": "^4.3.2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
+    "perfect-freehand": "^1.2.3",
     "playwright-core": "^1.63.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
+    "uqr": "^0.1.3",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.9"
   }
 }

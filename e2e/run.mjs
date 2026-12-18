@@ -4,6 +4,7 @@
  *
  *   npm run test:e2e                     (starts Vite automatically)
  *   CHROME_PATH=/path/to/chrome npm run test:e2e
+ *   E2E_PROD=1 npm run test:e2e         (against the production server: npm run build first)
  *
  * Screenshots are written to e2e/output/.
  */
@@ -18,9 +19,15 @@ const out = join(root, 'e2e', 'output');
 mkdirSync(out, { recursive: true });
 const PORT = 5188;
 const URL = `http://localhost:${PORT}/`;
+// The production build exposes the test hook only with ?debug.
+const PROD = !!process.env.E2E_PROD;
+const APP = PROD ? `${URL}?debug` : URL;
 
 // Run Vite's own script (not via npx) so killing it really stops the server.
-const server = spawn(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'pipe' });
+// With E2E_PROD, the production server instead: real security headers (CSP), compression, the relay's limits.
+const server = PROD
+  ? spawn(process.execPath, [join(root, 'server', 'index.mjs')], { cwd: root, stdio: 'pipe', env: { ...process.env, PORT: String(PORT), ROOM_STORAGE: 'memory' } })
+  : spawn(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'pipe' });
 let serverLog = '';
 server.stdout.on('data', (d) => (serverLog += d));
 server.stderr.on('data', (d) => (serverLog += d));
@@ -83,7 +90,7 @@ async function fresh() {
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(URL);
+  await page.goto(APP);
   await page.waitForSelector('.g-canvas');
   // Most tests type straight after a click, so they turn on "Click to type" (off by default).
   await page.evaluate(() => window.__glyph.setState({ clickToType: true }));
@@ -815,7 +822,7 @@ await test('touch: two fingers pinch-zoom and pan, and a finger never draws once
   context = await browser.newContext({ viewport: { width: 1000, height: 760 }, hasTouch: true });
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(URL);
+  await page.goto(APP);
   await page.waitForSelector('.g-canvas');
   const cdp = await context.newCDPSession(page);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
@@ -1425,7 +1432,7 @@ async function secondPerson(hash) {
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(`[B] ${e.message}`));
   p.on('console', (m) => m.type() === 'error' && errors.push(`[B] ${m.text()}`));
-  await p.goto(URL + (hash ?? ''));
+  await p.goto(APP + (hash ?? ''));
   await p.waitForSelector('.g-canvas');
   return { ctx, p };
 }
@@ -1522,7 +1529,7 @@ await test('live: a phone can follow a laptop, the invite has a QR code, and two
   try {
     const phone = await ctx.newPage();
     phone.on('pageerror', (e) => errors.push(`[phone] ${e.message}`));
-    await phone.goto(URL + '#join=' + code);
+    await phone.goto(APP + '#join=' + code);
     await phone.click('.g-modal button[type=submit]');
     await phone.waitForSelector('.g-share-btn.live', { timeout: 5000 });
     await phone.waitForSelector('.g-face', { timeout: 5000 });
@@ -1537,8 +1544,22 @@ await test('live: a phone can follow a laptop, the invite has a QR code, and two
         const r = document.querySelector('.g-canvas').getBoundingClientRect();
         return { l: -v.x / v.zoom, t: -v.y / v.zoom, r: (r.width - v.x) / v.zoom, b: (r.height - v.y) / v.zoom };
       });
-    await phone.waitForFunction(() => window.__glyph.getState().viewport.zoom < 1.2, null, { timeout: 5000 });
-    const [a, b] = [await seen(page), await seen(phone)];
+    // Wait for the phone to show the laptop's new view. (Waiting on the zoom alone raced: right
+    // after Follow starts, the phone is already zoomed out to fit the laptop's previous view.)
+    const a = await seen(page);
+    await phone
+      .waitForFunction(
+        (a) => {
+          const v = window.__glyph.getState().viewport;
+          const r = document.querySelector('.g-canvas').getBoundingClientRect();
+          const b = { l: -v.x / v.zoom, t: -v.y / v.zoom, r: (r.width - v.x) / v.zoom, b: (r.height - v.y) / v.zoom };
+          return b.l <= a.l + 2 && b.r >= a.r - 2 && b.t <= a.t + 2 && b.b >= a.b - 2 && v.zoom < 1.2;
+        },
+        a,
+        { timeout: 5000 },
+      )
+      .catch(() => {});
+    const b = await seen(phone);
     assert(b.l <= a.l + 2 && b.r >= a.r - 2 && b.t <= a.t + 2 && b.b >= a.b - 2, `the phone sees everything the laptop sees (${JSON.stringify(a)} vs ${JSON.stringify(b)})`);
     // The laptop can't follow the phone back while the phone follows it.
     await page.click('.g-face');
