@@ -15,6 +15,8 @@ npm run build        # type-check and production build into dist/
 npm start            # serve dist/ and live collaboration from one Node process (PORT, default 8080)
 ```
 
+**Putting Glypha on your own domain:** see [docs/PRODUCTION.md](docs/PRODUCTION.md) for hosting, HTTPS, settings (`.env.example`), security, data safety and the plan for Google sign-in. There's a `Dockerfile` too.
+
 `test:e2e` looks for Chrome or Chromium in the usual places; set `CHROME_PATH` to point at another one. Stop any other `npm run dev` for this project first. Screenshots land in `e2e/output/`. One test downloads the Smart Write model (about 60 MB) the first time; set `SKIP_MODEL=1` to skip it, or `ONLY=<text>` to run only tests whose name contains that text.
 
 ### Live collaboration: sharing with people on other computers
@@ -66,7 +68,10 @@ src/
   collab/          live collaboration: session, Yjs binding, connection, presence (cursors)
 server/
   collab.mjs       WebSocket relay: one Yjs document + presence per room (used by Vite and npm start)
-  index.mjs        production server: dist/ + the relay
+  index.mjs        production server: dist/ + the relay, security headers, compression, graceful shutdown
+  config.mjs       settings from environment variables
+  security.mjs     Content-Security-Policy and headers, origin checks, rate limiters
+  roomStore.mjs    saves live boards to disk so restarts don't end live sessions
 ```
 
 ### Rich text
@@ -100,7 +105,7 @@ Elements are absolutely positioned DOM nodes (SVG for shapes, DOM for text) insi
 
 A live board is a [Yjs](https://yjs.dev) document with one map entry per element (`id -> { e: element, z: stacking key }`). Whole elements are last-writer-wins, which fits Glypha's immutable elements, and stacking order is a fractional key per element, so bringing one thing to the front writes one entry. Local changes are batched (about 25 times a second, slower for very long ink strokes) and other people's arrive through `applyExternalElements`, which validates them like an opened file. Undo records which elements *you* changed in each step and only reverts those, so it never wipes out a collaborator's work. Text box sizes measured for someone else's text stay local, since fonts render slightly differently on each computer.
 
-Presence (name, colour, tool, cursor, selection, the text box being typed in, and view for Follow) uses the y-protocols awareness protocol, at most ~30 updates a second. The relay (`server/collab.mjs`) keeps one document per room in memory so late joiners get the whole board; only a client that asks to create a room can create one, so a mistyped code is an error rather than an empty board. Empty rooms are dropped after 10 minutes. Yjs loads only when a board goes live.
+Presence (name, colour, tool, cursor, selection, the text box being typed in, and view for Follow) uses the y-protocols awareness protocol, at most ~30 updates a second. The relay (`server/collab.mjs`) keeps one document per room in memory so late joiners get the whole board; only a client that asks to create a room can create one, so a mistyped code is an error rather than an empty board. Empty rooms leave memory after 10 minutes; with `npm start` they are also saved to `DATA_DIR` and come back after a restart (see docs/PRODUCTION.md). Yjs loads only when a board goes live.
 
 ### PNG export
 

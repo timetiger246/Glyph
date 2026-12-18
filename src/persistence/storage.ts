@@ -156,6 +156,29 @@ export function useBoards(): BoardIndex {
   return useSyncExternalStore((l) => (boardListeners.add(l), () => boardListeners.delete(l)), getBoards);
 }
 
+/**
+ * Boards saved in this browser that the board list doesn't mention (for example
+ * after an older version's two open tabs overwrote each other's list). They are
+ * put back in the list rather than left invisible.
+ */
+function orphanedBoards(known: BoardInfo[]): BoardInfo[] {
+  const ids = new Set(known.map((b) => b.id));
+  const out: BoardInfo[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key?.startsWith('glyph:board:')) continue;
+    const id = key.slice('glyph:board:'.length);
+    if (ids.has(id)) continue;
+    try {
+      const p = parseProject(localStorage.getItem(key) ?? '');
+      out.push({ id, title: p.title, updated: Date.now(), count: p.elements.length });
+    } catch {
+      /* not a board we can read; leave it alone */
+    }
+  }
+  return out;
+}
+
 const newBoardId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 function readIndex(): BoardIndex {
@@ -171,7 +194,7 @@ function readIndex(): BoardIndex {
           count: Number(b.count) || 0,
           ...(b.room && typeof b.room.code === 'string' ? { room: { code: b.room.code, host: !!b.room.host } } : {}),
         }));
-      if (boards.length) return { current: boards.some((b) => b.id === raw.current) ? raw.current : boards[0].id, boards };
+      if (boards.length) return { current: boards.some((b) => b.id === raw.current) ? raw.current : boards[0].id, boards: [...boards, ...orphanedBoards(boards)] };
     }
   } catch {
     /* fall through to a fresh list */
@@ -256,7 +279,7 @@ export function renameBoard(id: string, title: string) {
   }
   try {
     const raw = localStorage.getItem(boardKey(id));
-    if (raw) localStorage.setItem(boardKey(id), serializeProject({ ...parseProject(raw), title: t }));
+    if (raw) localStorage.setItem(boardKey(id), serializeProject({ ...parseProject(raw), title: t }, true));
   } catch {
     /* the list still shows the new name */
   }
@@ -321,8 +344,14 @@ export function restoreSession(): boolean {
     const raw = localStorage.getItem(boardKey(index.current));
     const themePref = prefs.theme === 'dark' || prefs.theme === 'light' ? prefs.theme : matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     if (raw) {
-      const p = parseProject(raw);
-      loadProjectIntoState(p);
+      try {
+        loadProjectIntoState(parseProject(raw));
+      } catch (err) {
+        // Keep the damaged save under another name before autosave can overwrite it.
+        keepDamagedCopy(index.current, raw);
+        console.error('Glypha: the open board could not be read', err);
+        toast('This board could not be opened, so a copy was kept safe. Your other boards are fine.', 6000);
+      }
     }
     const systemDark = matchMedia?.('(prefers-color-scheme: dark)').matches;
     // New students follow their computer's light/dark setting; people who already chose keep their choice.
@@ -341,6 +370,11 @@ export function restoreSession(): boolean {
       ...(typeof prefs.highlightColor === 'string' ? { highlightColor: prefs.highlightColor } : {}),
       ...(typeof prefs.highlightWidth === 'number' && prefs.highlightWidth > 0 ? { highlightWidth: prefs.highlightWidth } : {}),
     });
+    if (raw) {
+      // What's on screen is what's stored: nothing to save until something changes.
+      const st = getState();
+      lastSaved = { elements: st.elements, title: st.title, viewport: st.viewport, grid: st.grid, paper: st.paper, style: st.style };
+    }
     return !!raw;
   } catch (err) {
     console.error('Glypha: could not restore session', err);
@@ -348,28 +382,105 @@ export function restoreSession(): boolean {
   }
 }
 
+function keepDamagedCopy(id: string, raw: string) {
+  try {
+    localStorage.setItem(`glyph:damaged:${id}:${Date.now()}`, raw);
+  } catch {
+    /* no room to copy it; the original stays until the next save */
+  }
+}
+
+/** Asks the browser not to clear Glypha's storage when space runs low (once there is real work to lose). */
+let persistAsked = false;
+function askPersistentStorage() {
+  if (persistAsked) return;
+  if (index.boards.reduce((n, b) => n + b.count, 0) < BACKUP_MIN_OBJECTS) return;
+  persistAsked = true;
+  navigator.storage?.persisted?.().then((already) => {
+    if (!already) navigator.storage.persist?.().catch(() => {});
+  }).catch(() => {});
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 let lastSaved: { elements: unknown; title: string; viewport: unknown; grid: boolean; paper: string; style: unknown } | null = null;
-let quotaWarned = false;
+let quotaWarnedAt = 0;
 
+/** True when the open board has changes that aren't in storage yet. */
+function unsaved(s: AppState = getState()): boolean {
+  return (
+    !lastSaved ||
+    lastSaved.elements !== s.elements ||
+    lastSaved.title !== s.title ||
+    lastSaved.viewport !== s.viewport ||
+    lastSaved.grid !== s.grid ||
+    lastSaved.paper !== s.paper ||
+    lastSaved.style !== s.style
+  );
+}
+
+/**
+ * Writes the open board to storage if it changed. Writing only real changes
+ * matters with two tabs open: a tab left in the background must not write
+ * its older copy over newer work from the other tab when it's hidden or closed.
+ */
 export function saveNow() {
   clearTimeout(timer);
   const s = getState();
   try {
     if (!index.current) return;
-    localStorage.setItem(boardKey(index.current), serializeProject(projectFromState(s)));
+    if (!unsaved(s)) return;
+    localStorage.setItem(boardKey(index.current), serializeProject(projectFromState(s), true));
     const contentChanged = !lastSaved || lastSaved.elements !== s.elements || lastSaved.title !== s.title;
     lastSaved = { elements: s.elements, title: s.title, viewport: s.viewport, grid: s.grid, paper: s.paper, style: s.style };
     const info = index.boards.find((b) => b.id === index.current);
     if (info && (contentChanged || info.title !== s.title)) {
       setIndex({ ...index, boards: index.boards.map((b) => (b.id === index.current ? { ...b, title: s.title, count: s.elements.length, updated: Date.now() } : b)) });
     }
+    askPersistentStorage();
   } catch (err) {
-    if (!quotaWarned) {
-      quotaWarned = true;
-      toast('Autosave failed: browser storage is full. Export your project to keep it safe.', 5000);
+    // Remind again every couple of minutes while saving keeps failing: this is how work gets lost.
+    if (Date.now() - quotaWarnedAt > 2 * 60_000) {
+      quotaWarnedAt = Date.now();
+      toast('Autosave failed: browser storage is full. Use ☰ → Back up all boards, then delete boards you no longer need.', 8000);
     }
     console.error('Glypha: autosave failed', err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Several tabs: keep each tab's board list and open board in step with the others
+// ---------------------------------------------------------------------------
+
+function onStorage(e: StorageEvent) {
+  if (e.storageArea !== localStorage || !e.key) return;
+  if (e.key === INDEX_KEY && e.newValue) {
+    // Another tab changed the board list (new, renamed or deleted boards). Take
+    // its list so our next save doesn't write the old one back over it.
+    try {
+      const raw = JSON.parse(e.newValue);
+      if (!raw || !Array.isArray(raw.boards)) return;
+      const theirs: BoardInfo[] = raw.boards.filter((b: BoardInfo) => b && typeof b.id === 'string');
+      const mine = index.boards.find((b) => b.id === index.current);
+      // Our open board stays listed even if the other tab removed it: it's still on screen here.
+      const boards = mine && !theirs.some((b) => b.id === mine.id) ? [mine, ...theirs] : theirs;
+      index = { current: index.current, boards };
+      boardListeners.forEach((l) => l());
+    } catch {
+      /* ignore a list we can't read */
+    }
+    return;
+  }
+  if (e.key === boardKey(index.current) && e.newValue && !unsaved()) {
+    // The same board is open in another tab and changed there; show its latest version here.
+    try {
+      const p = parseProject(e.newValue);
+      setState({ elements: p.elements, title: p.title });
+      clearHistory();
+      const s = getState();
+      lastSaved = { elements: s.elements, title: s.title, viewport: s.viewport, grid: s.grid, paper: s.paper, style: s.style };
+    } catch {
+      /* keep what we have */
+    }
   }
 }
 
@@ -394,16 +505,7 @@ export function startAutosave(): () => void {
       prefs = pickPrefs(s);
       savePrefs(s);
     }
-    if (
-      lastSaved &&
-      lastSaved.elements === s.elements &&
-      lastSaved.title === s.title &&
-      lastSaved.viewport === s.viewport &&
-      lastSaved.grid === s.grid &&
-      lastSaved.paper === s.paper &&
-      lastSaved.style === s.style
-    )
-      return;
+    if (!unsaved(s)) return;
     clearTimeout(timer);
     // Viewport-only changes are cheap to delay longer than content changes.
     const contentChanged = !lastSaved || lastSaved.elements !== s.elements || lastSaved.title !== s.title;
@@ -413,7 +515,9 @@ export function startAutosave(): () => void {
   window.addEventListener('beforeunload', flush);
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', flush);
+  window.addEventListener('storage', onStorage);
   return () => {
+    window.removeEventListener('storage', onStorage);
     unsub();
     window.removeEventListener('beforeunload', flush);
     window.removeEventListener('pagehide', flush);

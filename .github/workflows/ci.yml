@@ -16,13 +16,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Check dependencies for known vulnerabilities
+        run: npm audit --omit=dev --audit-level=high
       - name: Type-check and build
         run: npm run build
       - name: Unit tests
         run: npm test
-      - name: End-to-end tests (real Chrome)
+      - name: End-to-end tests (real Chrome, against the production server)
         run: npm run test:e2e
         env:
+          E2E_PROD: '1'
           SKIP_MODEL: '1'
           CHROME_PATH: /usr/bin/google-chrome
       - name: Keep e2e screenshots when something fails

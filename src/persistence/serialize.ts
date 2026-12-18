@@ -128,9 +128,10 @@ export function validateElements(raw: unknown): GlyphElement[] {
   return out;
 }
 
-export function serializeProject(p: Omit<Project, 'type' | 'version'>): string {
+/** `compact` drops the indentation: about a third smaller, for browser storage where space is tight. */
+export function serializeProject(p: Omit<Project, 'type' | 'version'>, compact = false): string {
   const project: Project = { type: FORMAT_TYPE, version: FORMAT_VERSION, ...p };
-  return JSON.stringify(project, null, 2);
+  return compact ? JSON.stringify(project) : JSON.stringify(project, null, 2);
 }
 
 export class ProjectError extends Error {}
