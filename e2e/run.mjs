@@ -1381,6 +1381,33 @@ await test('PDF export: A4 pages with the paper, long boards continue onto more 
   assert(/\/Count ([2-9]|\d\d)/.test(long), `several pages (${/\/Count \d+/.exec(long)})`);
 });
 
+await test('about and privacy pages open from the menu', async () => {
+  await page.click('button[aria-label="Menu"]');
+  const [about] = await Promise.all([context.waitForEvent('page'), page.click('.g-menu-item:has-text("About and privacy")')]);
+  await about.waitForLoadState();
+  assert((await about.textContent('h1')).includes('endless page'), 'about page');
+  await about.click('a:has-text("Read the privacy policy")');
+  await about.waitForSelector('h1:has-text("Privacy policy")');
+  await about.close();
+});
+
+await test('if the app breaks, a crash screen says boards are safe and offers a backup', async () => {
+  await page.mouse.click(400, 300);
+  await page.keyboard.type('Keep me');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500); // autosave
+  // Break rendering on purpose with an element the app can't draw.
+  const before = errors.length;
+  await page.evaluate(() => window.__glyph.setState({ elements: [{ type: 'text', id: 'x', x: 0, y: 0, width: 10, height: 10, doc: null }] }));
+  await page.waitForSelector('.g-crash');
+  assert((await page.textContent('.g-crash')).includes('Your boards are safe'), 'reassures');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('.g-crash button:has-text("Download a backup")')]);
+  const backup = JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'));
+  assert(JSON.stringify(backup.boards).includes('Keep me'), 'backup holds the saved board');
+  // Errors from the deliberate crash aren't failures (earlier tests' errors are kept).
+  errors.splice(before);
+});
+
 await test('dark mode toggles and text stays readable', async () => {
   await setClipboard(GOOGLE_DOCS, 'x');
   await page.keyboard.press(`${MOD}+V`);

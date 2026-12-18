@@ -20,7 +20,9 @@ export const MOD = isMac ? '⌘' : 'Ctrl';
 
 function Tip({ label, keys }: { label: string; keys?: string }) {
   return (
-    <span className="g-tip" role="tooltip">
+    // Hidden from screen readers: the button's aria-label already names it (and repeating
+    // the name plus shortcut keys here made the spoken name differ from the visible one).
+    <span className="g-tip" aria-hidden>
       {label}
       {keys && <kbd>{keys}</kbd>}
     </span>
@@ -70,7 +72,8 @@ export function ToolDock() {
             setTapped(t.tool);
             tapTimer.current = setTimeout(() => setTapped(null), 1300);
           }}
-          aria-label={t.label}
+          // The visible number badge is part of the name, so voice control ("click 2") and screen readers agree with what's shown.
+          aria-label={numberKey(`tool.${t.tool}`) ? `${t.label} (${numberKey(`tool.${t.tool}`)})` : t.label}
           aria-pressed={tool === t.tool}
           data-tool={t.tool}
         >
@@ -202,6 +205,7 @@ function MainMenu({ onClose }: { onClose: () => void }) {
       <div className="g-menu-sep" />
       {item(<I.settings />, 'Settings', () => setState({ dialog: 'settings' }), keysFor('view.settings'))}
       {item(<I.keyboard />, 'Keyboard shortcuts', () => setState({ dialog: 'shortcuts' }), keysFor('view.shortcuts'))}
+      {item(<I.help />, 'About and privacy', () => window.open('/about.html', '_blank', 'noopener'))}
     </div>
   );
 }

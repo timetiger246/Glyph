@@ -26,7 +26,7 @@
   --text-3: #8f9198;
   --hover: rgba(20, 20, 26, 0.05);
   --active-bg: rgba(13, 138, 126, 0.12);
-  --accent: #0d8a7e;
+  --accent: #0b8075; /* 4.8:1 against white text, enough for small labels (WCAG AA) */
   --accent-strong: #0a7569;
   --accent-contrast: #ffffff;
   --select: #0d8a7e;
@@ -2262,4 +2262,53 @@ kbd {
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Crash screen: shown instead of a blank page if the app breaks. */
+.g-crash {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans-stack), sans-serif;
+}
+.g-crash-card {
+  max-width: 460px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+}
+.g-crash h1 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.g-crash p {
+  margin: 0 0 20px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.g-crash p b {
+  color: var(--text);
+}
+.g-crash-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.g-crash details {
+  margin-top: 18px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.g-crash pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 180px;
+  overflow: auto;
+  font-size: 11px;
 }

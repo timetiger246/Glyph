@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { CrashScreen } from './ui/CrashScreen';
 import { getState, setState } from './core/store';
 import { restoreSession, startAutosave } from './persistence/storage';
 import { startCollab } from './collab/session';
@@ -26,6 +27,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <CrashScreen>
+      <App />
+    </CrashScreen>
   </StrictMode>,
 );
