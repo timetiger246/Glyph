@@ -32,7 +32,7 @@ export function resizeElement(orig: GlyphElement, handle: Handle, p: Point, keep
   let nh = y1 - y0;
   const corner = handle.length === 2;
   const isText = orig.type === 'text';
-  if ((keepAspect || isText) && corner && w > 0 && h > 0) {
+  if ((keepAspect || isText || orig.type === 'image') && corner && w > 0 && h > 0) {
     const s = Math.max(nw / w, nh / h);
     nw = w * s;
     nh = h * s;

@@ -42,6 +42,8 @@ async function pasteIntoEditor() {
     for (const item of await navigator.clipboard.read()) {
       if (item.types.includes('text/html') && !dt.getData('text/html')) dt.setData('text/html', await (await item.getType('text/html')).text());
       if (item.types.includes('text/plain') && !dt.getData('text/plain')) dt.setData('text/plain', await (await item.getType('text/plain')).text());
+      const imageType = item.types.find((t) => /^image\/(?:png|jpeg|webp|gif)$/i.test(t));
+      if (imageType && !dt.getData('text/plain') && !dt.getData('text/html')) dt.items.add(new File([await item.getType(imageType)], 'pasted-image', { type: imageType }));
     }
   } catch {
     return;

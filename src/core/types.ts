@@ -70,7 +70,13 @@ export interface TextElement extends BaseElement {
   widthMode: 'auto' | 'fixed';
 }
 
-export type GlyphElement = RectangleElement | EllipseElement | LinearElement | FreedrawElement | TextElement;
+/** A pasted image, stored inline as a data URL so boards stay self-contained. */
+export interface ImageElement extends BaseElement {
+  type: 'image';
+  src: string;
+}
+
+export type GlyphElement = RectangleElement | EllipseElement | LinearElement | FreedrawElement | TextElement | ImageElement;
 export type ElementType = GlyphElement['type'];
 
 export interface Viewport {

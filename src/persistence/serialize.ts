@@ -36,6 +36,9 @@ export interface Project {
   appState: ProjectAppState;
 }
 
+/** Only inline raster images are accepted, never remote URLs or SVG. */
+export const IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i;
+
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d);
 const oneOf = <T extends string>(v: unknown, opts: readonly T[], d: T): T => (opts.includes(v as T) ? (v as T) : d);
@@ -94,6 +97,11 @@ export function validateElement(raw: unknown): GlyphElement | null {
         color: str(r.color, 'ink'),
         widthMode: oneOf(r.widthMode, ['auto', 'fixed'] as const, 'auto'),
       };
+    case 'image': {
+      const src = str(r.src);
+      if (!IMAGE_DATA_URL.test(src)) return null;
+      return { ...base, type: 'image', src };
+    }
     case 'rectangle':
       return { ...base, ...shape, type: 'rectangle', roundness: oneOf(r.roundness, ['sharp', 'round'] as const, 'round') };
     case 'ellipse':

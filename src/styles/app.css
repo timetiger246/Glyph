@@ -235,6 +235,12 @@ kbd {
 .g-shape {
   overflow: visible;
 }
+.g-image {
+  display: block;
+  object-fit: fill;
+  user-select: none;
+  -webkit-user-drag: none;
+}
 
 /* ---- rich text ---------------------------------------------------------- */
 

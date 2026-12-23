@@ -30,7 +30,7 @@ To share over the internet, deploy the app with `npm run build && npm start` on 
 ## Using Glypha
 
 - **Typing:** double-click anywhere, or use the Text tool (<kbd>T</kbd>) and click. With the Select tool, a single click on empty space just clears the selection. If you prefer "click anywhere and start typing", turn on **Click to type** in Settings; then <kbd>?</kbd> right after a click still opens the shortcuts, and <kbd>Esc</kbd> first lets number keys switch tools.
-- **Pasting:** <kbd>Ctrl</kbd>+<kbd>V</kbd> on the canvas creates a new annotation-style text box (a neat handwriting font, Patrick Hand) with smart wrapping: short snippets keep their natural width, while long passages wrap to a balanced, comfortable reading width. Inside a text box it inserts at the caret. Copied Glypha objects are duplicated. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes without formatting.
+- **Pasting:** <kbd>Ctrl</kbd>+<kbd>V</kbd> on the canvas creates a new annotation-style text box (a neat handwriting font, Patrick Hand) with smart wrapping: short snippets keep their natural width, while long passages wrap to a balanced, comfortable reading width. Inside a text box it inserts at the caret. Copied Glypha objects are duplicated. Pasted images (PNG, JPEG, WebP or GIF, such as screenshots) land on the canvas as moveable, resizable pictures and are saved with the board. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> pastes without formatting.
 - **Formatting:** select characters and use the floating toolbar, or <kbd>Ctrl</kbd>+<kbd>B</kbd>/<kbd>I</kbd>/<kbd>U</kbd>, <kbd>Ctrl</kbd>+<kbd>,</kbd> for subscript and <kbd>Ctrl</kbd>+<kbd>.</kbd> for superscript. The toolbar also covers font, size, colour, alignment and a symbol picker (Greek, chemistry, math).
 - **Format science** (flask button, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>): turns plain-text notation such as `H2SO4`, `Ca2+`, `SO42-`, `x^2`, `10^-3`, `x_1` and `->` into real sub/superscripts and symbols. It only runs when you ask for it; pasted text is never altered.
 - **Drawing:** freehand strokes render as smooth ink with tapered, pressure-sensitive width (real pen pressure on a stylus, speed-based on a mouse or trackpad). Every pointer sample is captured, including coalesced events, and rendering is batched per frame so long strokes never lag. There are also rectangle, ellipse, arrow, line and eraser tools. Objects can be moved, resized, rotated, multi-selected, layered, recoloured, duplicated (Alt-drag) and deleted.
@@ -118,7 +118,7 @@ Shapes are drawn from the same SVG path data used on screen (via `Path2D`). Text
   "type": "glyph",
   "version": 1,
   "title": "Chemistry notes",
-  "elements": [ /* text, rectangle, ellipse, line, arrow, draw */ ],
+  "elements": [ /* text, rectangle, ellipse, line, arrow, draw, image */ ],
   "appState": { "viewport": { "x": 0, "y": 0, "zoom": 1 }, "grid": true, "theme": "light", "style": { } }
 }
 ```

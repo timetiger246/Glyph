@@ -1,6 +1,6 @@
 import { emptyDoc, type RichDoc } from '../richtext/model';
 import { boundsOfPoints } from './geometry';
-import type { GlyphElement, LinearElement, FreedrawElement, Point, StyleDefaults, TextElement } from './types';
+import type { GlyphElement, ImageElement, LinearElement, FreedrawElement, Point, StyleDefaults, TextElement } from './types';
 
 export function newId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID().slice(0, 13).replace('-', '');
@@ -39,6 +39,28 @@ export function createText(at: Point, style: StyleDefaults, doc: RichDoc = empty
     widthMode: 'auto',
     ...extra,
   };
+}
+
+export function createImage(at: Point, src: string, width: number, height: number, opacity = 1): ImageElement {
+  return {
+    id: newId(),
+    type: 'image',
+    x: at.x,
+    y: at.y,
+    width,
+    height,
+    angle: 0,
+    opacity,
+    src,
+  };
+}
+
+/** Fits a pasted image inside maxW x maxH world units without enlarging it. */
+export function fitImageSize(width: number, height: number, maxW: number, maxH: number): { width: number; height: number } {
+  const w = Math.max(width, 1);
+  const h = Math.max(height, 1);
+  const scale = Math.min(1, maxW / w, maxH / h);
+  return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
 }
 
 export function createShape(type: 'rectangle' | 'ellipse', at: Point, style: StyleDefaults): GlyphElement {
@@ -143,6 +165,6 @@ export function isLinear(el: GlyphElement): el is LinearElement {
   return el.type === 'line' || el.type === 'arrow';
 }
 
-export function hasStroke(el: GlyphElement): el is Exclude<GlyphElement, TextElement> {
-  return el.type !== 'text';
+export function hasStroke(el: GlyphElement): el is Exclude<GlyphElement, TextElement | ImageElement> {
+  return el.type !== 'text' && el.type !== 'image';
 }

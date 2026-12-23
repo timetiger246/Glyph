@@ -122,7 +122,7 @@ export function PropertiesPanel() {
   const sel = useApp((s) => selectedElements(s), shallowArrayEq);
   const style = useApp((s) => s.style);
   const smartWrite = useApp((s) => s.smartWrite);
-  const shapes = sel.filter((e) => e.type !== 'text') as Exclude<GlyphElement, { type: 'text' }>[];
+  const shapes = sel.filter((e) => e.type !== 'text' && e.type !== 'image') as Exclude<GlyphElement, { type: 'text' | 'image' }>[];
   const highlights = sel.filter((e): e is FreedrawElement => e.type === 'draw' && !!e.highlight);
   if (!editing && (tool === 'highlighter' || (sel.length > 0 && highlights.length === sel.length))) return <HighlighterPanel sel={highlights} />;
   const showShape = SHAPE_TOOLS.has(tool) || shapes.length > 0;
