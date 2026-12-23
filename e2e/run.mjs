@@ -132,6 +132,23 @@ async function readClipboard() {
   });
 }
 
+/** Puts a solid-colour PNG image (and no text) on the real system clipboard. */
+async function setClipboardImage(width, height, color) {
+  await page.evaluate(
+    async ([w, h, fill]) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d');
+      g.fillStyle = fill;
+      g.fillRect(0, 0, w, h);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    },
+    [width, height, color],
+  );
+}
+
 const GOOGLE_DOCS = `<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><p dir="ltr" style="line-height:1.38;margin-top:0pt;margin-bottom:0pt;"><span style="font-size:11pt;color:#000000;font-weight:400;vertical-align:baseline;white-space:pre-wrap;">The molecular formula is H</span><span style="font-size:0.6em;color:#000000;font-weight:400;vertical-align:sub;white-space:pre-wrap;">2</span><span style="font-size:11pt;color:#000000;font-weight:400;vertical-align:baseline;white-space:pre-wrap;">SO</span><span style="font-size:0.6em;color:#000000;font-weight:400;vertical-align:sub;white-space:pre-wrap;">4</span><span style="font-size:11pt;color:#000000;font-weight:400;vertical-align:baseline;white-space:pre-wrap;">, and the sulfate ion is SO</span><span style="font-size:0.6em;color:#000000;font-weight:400;vertical-align:sub;white-space:pre-wrap;">4</span><span style="font-size:0.6em;color:#000000;font-weight:400;vertical-align:super;white-space:pre-wrap;">2−</span><span style="font-size:11pt;color:#000000;font-weight:400;vertical-align:baseline;white-space:pre-wrap;">.</span></p></b>`;
 const SULFATE = ['The molecular formula is H[2:sub]SO[4:sub], and the sulfate ion is SO[4:sub][2−:sup].'];
 
@@ -167,6 +184,56 @@ await test('pasting Google Docs HTML onto the canvas keeps subscripts and supers
   assert(geom.subBottom > geom.baseBottom, 'subscript sits below the baseline');
   assert(geom.supTop < geom.baseTop, 'superscript is raised');
   await page.screenshot({ path: join(out, 'paste-google-docs.png') });
+});
+
+await test('pasted images land on the canvas, fit the view, save and export', async () => {
+  await setClipboardImage(2000, 1000, '#e11d48');
+  await page.mouse.move(700, 430);
+  await page.keyboard.press(`${MOD}+V`);
+  await page.waitForFunction(() => window.__glyph.getState().elements.some((e) => e.type === 'image'), null, { timeout: 5000 });
+  const els = await elements();
+  eq(els.length, 1, 'one image element');
+  const img = els[0];
+  eq(img.type, 'image', 'image type');
+  assert(img.src.startsWith('data:image/png;base64,'), 'inline PNG data URL');
+  // 2000x1000 fits 80% of the 1400x860 viewport while keeping its aspect ratio.
+  eq([img.width, img.height], [1120, 560], 'scaled to fit viewport at natural aspect');
+  assert((await state()).selectedIds.includes(img.id), 'new image is selected');
+  const box = await page.locator('.g-image').boundingBox();
+  assert(box && box.width > 1000 && box.height > 500, `image rendered (${JSON.stringify(box)})`);
+  // Autosave and reload: the picture comes back from the saved board.
+  await page.waitForTimeout(1300);
+  await page.reload();
+  await page.waitForSelector('.g-image', { timeout: 5000 });
+  const restored = (await elements()).find((e) => e.type === 'image');
+  assert(restored && restored.src === img.src, 'image survives reload');
+  // Export preview draws the image pixels.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press(`${MOD}+Shift+E`);
+  await page.waitForSelector('.g-export-preview canvas');
+  await page.waitForFunction(
+    () => {
+      const c = document.querySelector('.g-export-preview canvas');
+      if (!c) return false;
+      const d = c.getContext('2d').getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data;
+      return d[0] > 200 && d[1] < 80 && d[2] > 50;
+    },
+    null,
+    { timeout: 5000 },
+  );
+  await page.screenshot({ path: join(out, 'paste-image.png') });
+});
+
+await test('pasting an image while typing in a text box adds it to the board', async () => {
+  await page.mouse.click(500, 400);
+  await page.keyboard.type('Caption');
+  await setClipboardImage(200, 100, '#2563eb');
+  await page.keyboard.press(`${MOD}+V`);
+  await page.waitForFunction(() => window.__glyph.getState().elements.some((e) => e.type === 'image'), null, { timeout: 5000 });
+  const els = await elements();
+  eq(els.filter((e) => e.type === 'image').length, 1, 'one image added');
+  eq(show(els.find((e) => e.type === 'text').doc), ['Caption'], 'text box kept its text');
+  eq((await state()).editingId, null, 'text editing ended');
 });
 
 await test('the welcome hint disappears after the first click and stays hidden', async () => {
