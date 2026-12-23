@@ -197,7 +197,7 @@ export function applyStyle(patch: Partial<StyleDefaults>) {
     els.map((e) => {
       if (!ids.has(e.id)) return e;
       const next: Record<string, unknown> = { ...e };
-      if (e.type === 'text') {
+      if (e.type === 'text' || e.type === 'image') {
         if (patch.opacity !== undefined) next.opacity = patch.opacity;
         return next as unknown as GlyphElement;
       }

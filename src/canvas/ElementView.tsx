@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useRef } from 'react';
 import { cssColor } from '../core/colors';
 import { HIGHLIGHT_ALPHA, dashArray, shapePaths } from '../core/shapes';
 import { patchElement } from '../core/store';
-import type { GlyphElement, TextElement } from '../core/types';
+import type { GlyphElement, ImageElement, TextElement } from '../core/types';
 import { useTextEditor } from './useTextEditor';
 
 export const FONT_CLASS: Record<TextElement['fontFamily'], string> = {
@@ -16,7 +16,7 @@ function rotation(angle: number) {
   return angle ? `rotate(${angle}rad)` : undefined;
 }
 
-const ShapeView = memo(function ShapeView({ el, fading }: { el: Exclude<GlyphElement, TextElement>; fading: boolean }) {
+const ShapeView = memo(function ShapeView({ el, fading }: { el: Exclude<GlyphElement, TextElement | ImageElement>; fading: boolean }) {
   const paths = shapePaths(el);
   if (!paths) return null;
   const stroke = cssColor(el.strokeColor);
@@ -98,7 +98,28 @@ const TextView = memo(function TextView({ el, editing, fading }: { el: TextEleme
   );
 });
 
+const ImageView = memo(function ImageView({ el, fading }: { el: ImageElement; fading: boolean }) {
+  return (
+    <img
+      className="g-el g-image"
+      data-id={el.id}
+      src={el.src}
+      alt=""
+      draggable={false}
+      style={{
+        left: el.x,
+        top: el.y,
+        width: Math.max(el.width, 1),
+        height: Math.max(el.height, 1),
+        transform: rotation(el.angle),
+        opacity: fading ? el.opacity * 0.25 : el.opacity,
+      }}
+    />
+  );
+});
+
 export const ElementView = memo(function ElementView({ el, editing, fading }: { el: GlyphElement; editing: boolean; fading: boolean }) {
   if (el.type === 'text') return <TextView el={el} editing={editing} fading={fading} />;
+  if (el.type === 'image') return <ImageView el={el} fading={fading} />;
   return <ShapeView el={el} fading={fading} />;
 });

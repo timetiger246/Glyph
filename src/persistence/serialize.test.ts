@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createText, DEFAULT_STYLE } from '../core/elements';
+import { createImage, createText, DEFAULT_STYLE } from '../core/elements';
 import { parseClipboard } from '../richtext/clipboard';
 import { parseProject, ProjectError, serializeProject } from './serialize';
 
@@ -39,6 +39,23 @@ describe('project serialization', () => {
   it('sanitizes marks on load', () => {
     const p = parseProject(JSON.stringify({ type: 'glyph', version: 1, elements: [{ type: 'text', doc: { paragraphs: [{ runs: [{ text: 'x', marks: { va: 'evil', b: true, onclick: 'x' } }] }] } }] }));
     expect(p.elements[0]).toMatchObject({ doc: { paragraphs: [{ runs: [{ text: 'x', marks: { b: true } }] }] } });
+  });
+
+  it('round-trips pasted images and rejects unsafe sources', () => {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const el = createImage({ x: 10, y: 20 }, png, 120, 80, 0.5);
+    const p = parseProject(serializeProject({
+      title: 'Images',
+      elements: [
+        el,
+        { ...el, id: 'remote', src: 'https://example.com/a.png' },
+        { ...el, id: 'svg', src: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' },
+        { ...el, id: 'js', src: 'javascript:alert(1)' },
+      ],
+      appState: { viewport: { x: 0, y: 0, zoom: 1 }, grid: true, theme: 'light', style: DEFAULT_STYLE },
+    }));
+    expect(p.elements).toHaveLength(1);
+    expect(p.elements[0]).toEqual(el);
   });
 
   it('rejects non-Glyph files with a clear message', () => {

@@ -18,6 +18,7 @@ import {
   markState, marksAt, orderRange, paragraphLength, replaceRange, setAlign, sliceDoc, splitParagraph, toggleMarkPatch,
   type Marks, type MarksPatch, type Pos, type Range, type RichDoc,
 } from '../richtext/model';
+import { imageBlobsFromClipboard, pasteImageBlobs } from './appClipboard';
 import { setActiveEditor, type EditorApi } from './textCommands';
 import { actionForCombo, comboFromEvent } from '../ui/keybindings';
 import { COMMANDS } from '../ui/shortcuts';
@@ -416,8 +417,18 @@ export function useTextEditor(ref: React.RefObject<HTMLDivElement | null>, el: T
       if (!cd) return;
       const asPlain = plainPaste.current;
       plainPaste.current = false;
-      const frag = parseClipboard({ html: asPlain ? null : cd.getData('text/html'), text: cd.getData('text/plain') }, { baseSize: elRef.current.fontSize, markup: !asPlain });
-      if (!frag) return;
+      const html = cd.getData('text/html');
+      const text = cd.getData('text/plain');
+      const frag = parseClipboard({ html: asPlain ? null : html, text }, { baseSize: elRef.current.fontSize, markup: !asPlain });
+      if (!frag) {
+        // A screenshot or copied image ends text editing and lands on the canvas.
+        const images = imageBlobsFromClipboard(cd);
+        if (images.length) {
+          endEditing();
+          void pasteImageBlobs(images);
+        }
+        return;
+      }
       const range = currentRange();
       // Unformatted text takes on the formatting at the caret, like a word processor.
       const caretMarks = pending.current ?? marksAt(docRef.current, range.start);

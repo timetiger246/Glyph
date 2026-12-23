@@ -183,7 +183,7 @@ function approxSize(els: GlyphElement[], prev: GlyphElement[]): number {
   let n = 0;
   for (const e of els) {
     if (before.has(e)) continue;
-    n += 160 + ('points' in e ? e.points.length * 28 : 0) + (e.type === 'text' ? JSON.stringify(e.doc).length : 0);
+    n += 160 + ('points' in e ? e.points.length * 28 : 0) + (e.type === 'text' ? JSON.stringify(e.doc).length : e.type === 'image' ? e.src.length : 0);
   }
   return n;
 }

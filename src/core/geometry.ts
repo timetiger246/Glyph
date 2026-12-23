@@ -105,6 +105,7 @@ export function hitTest(el: GlyphElement, p: Point, tol: number): boolean {
   const l = toLocal(el, p);
   switch (el.type) {
     case 'text':
+    case 'image':
       return l.x >= -tol && l.y >= -tol && l.x <= el.width + tol && l.y <= el.height + tol;
     case 'rectangle': {
       const t = tol + el.strokeWidth / 2;

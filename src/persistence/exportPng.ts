@@ -9,7 +9,7 @@
 import { cssColor, paletteCssVars, resolveColor, type Theme } from '../core/colors';
 import { commonBounds } from '../core/geometry';
 import { HIGHLIGHT_ALPHA, dashArray, shapePaths } from '../core/shapes';
-import type { GlyphElement, Paper, TextElement } from '../core/types';
+import type { GlyphElement, ImageElement, Paper, TextElement } from '../core/types';
 import { renderDoc } from '../richtext/dom';
 import { FONT_CLASS } from '../canvas/ElementView';
 
@@ -108,7 +108,7 @@ function paintText(ctx: CanvasRenderingContext2D, el: TextElement, theme: Theme)
   }
 }
 
-function paintShape(ctx: CanvasRenderingContext2D, el: Exclude<GlyphElement, TextElement>, theme: Theme) {
+function paintShape(ctx: CanvasRenderingContext2D, el: Exclude<GlyphElement, TextElement | ImageElement>, theme: Theme) {
   const paths = shapePaths(el);
   if (!paths) return;
   const stroke = resolveColor(el.strokeColor, theme);
@@ -185,8 +185,26 @@ function paintPaper(ctx: CanvasRenderingContext2D, paper: Paper, box: { x: numbe
   ctx.restore();
 }
 
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img.naturalWidth ? img : null);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 export async function renderElementsToCanvas(els: GlyphElement[], opts: ExportOptions): Promise<HTMLCanvasElement> {
   await document.fonts?.ready;
+  const images = new Map<string, HTMLImageElement>();
+  await Promise.all(
+    els
+      .filter((e): e is ImageElement => e.type === 'image')
+      .map(async (el) => {
+        const img = await loadImage(el.src);
+        if (img) images.set(el.id, img);
+      }),
+  );
   const pad = opts.padding ?? 32;
   const b = commonBounds(els) ?? { x: 0, y: 0, width: 1, height: 1 };
   // Stroke widths extend beyond geometric bounds.
@@ -213,7 +231,10 @@ export async function renderElementsToCanvas(els: GlyphElement[], opts: ExportOp
     if (el.angle) ctx.rotate(el.angle);
     ctx.translate(-el.width / 2, -el.height / 2);
     if (el.type === 'text') paintText(ctx, el, opts.theme);
-    else paintShape(ctx, el, opts.theme);
+    else if (el.type === 'image') {
+      const img = images.get(el.id);
+      if (img) ctx.drawImage(img, 0, 0, el.width, el.height);
+    } else paintShape(ctx, el, opts.theme);
     ctx.restore();
   }
   return canvas;
